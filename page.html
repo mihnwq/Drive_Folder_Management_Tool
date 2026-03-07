@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body { padding: 20px; background-color: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
+      .card { margin-bottom: 20px; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+      .status-box { font-size: 0.85rem; padding: 10px; border-radius: 5px; background: #e9ecef; min-height: 40px; }
+      #user-list { max-height: 300px; overflow-y: auto; }
+      .delete-zone { border-top: 2px solid #dee2e6; padding-top: 20px; margin-top: 30px; }
+      .folder-label { font-size: 0.7rem; color: #6c757d; display: block; }
+    </style>
+  </head>
+  <body>
+
+    <div class="card p-3">
+      <label class="form-label fw-bold">ID Folder Root Source</label>
+      <input type="text" id="rootId" class="form-control" placeholder="Enter root folder ID">
+    </div>
+
+    <div class="card p-3">
+      <h6 class="fw-bold">Step 1 Find Hierarchy Access</h6>
+      <div class="input-group mb-3">
+        <input type="text" id="targetFolderName" class="form-control" placeholder="Folder name">
+        <button class="btn btn-primary" onclick="loadHierarchyPermissions()">Search Hierarchy Access</button>
+      </div>
+      
+      <div id="permissions-section" style="display:none;">
+        <label class="small fw-bold text-secondary">Hierarchy users and roles</label>
+        <div id="user-list" class="list-group mb-3"></div>
+      </div>
+    </div>
+
+    <div id="role-management" class="card p-3" style="display:none;">
+      <h6 class="fw-bold">Step 2 Modify roles</h6>
+      <input type="email" id="userEmail" class="form-control mb-2" placeholder="User email">
+      
+      <div class="mb-2">
+        <small class="text-muted">New Role</small>
+        <select id="newRoleSelect" class="form-select mb-2">
+          <option value="reader">Viewer</option>
+          <option value="writer">Editor</option>
+          <option value="REMOVE">Remove Access</option>
+        </select>
+
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" id="recursiveCheck" checked>
+          <label class="form-check-label small text-muted" for="recursiveCheck">Apply to all subfolders</label>
+        </div>
+      </div>
+      <button class="btn btn-success btn-sm w-100" onclick="updateRoleAction()">Save Role Change</button>
+    </div>
+
+    <div class="delete-zone">
+      <div class="alert alert-warning">
+        <h6 class="fw-bold text-danger">Danger zone</h6>
+        <p class="small mb-2">You will be able to delete any files from the selected folder and its ramifications</p>
+        <input type="text" id="deleteTerm" class="form-control mb-2" placeholder="Delete keyword">
+        <button class="btn btn-danger w-100" id="btnDelete" onclick="callDelete()">
+          Delete files from <span id="displayFolderName" class="fw-bold underline">none</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="status" class="status-box mt-3 text-center">Waiting for input</div>
+
+    <script>
+      let selectedFolderId = ""; 
+
+      function loadHierarchyPermissions() {
+        const rootId = document.getElementById('rootId').value;
+        const name = document.getElementById('targetFolderName').value;
+        const status = document.getElementById('status');
+
+        if(!rootId || !name) { 
+          status.innerText = "Enter root id and folder name"; 
+          return; 
+        }
+        
+        status.innerText = "Searching for hierarchy and permissions";
+
+        google.script.run
+          .withSuccessHandler(data => {
+            if (data.error) {
+              status.innerText = "Error " + data.error;
+            } else {
+              selectedFolderId = data.id;
+              document.getElementById('displayFolderName').innerText = data.name;
+              document.getElementById('permissions-section').style.display = "block";
+              document.getElementById('role-management').style.display = "block";
+              
+              const listHtml = data.access.map(p => 
+                `<div class="list-group-item small">
+                  <span class="folder-label">${p.folder}</span>
+                  <div class="d-flex justify-content-between align-items-center">
+                    ${p.email} <span class="badge bg-info text-dark">${p.role}</span>
+                  </div>
+                </div>`
+              ).join("");
+              
+              document.getElementById('user-list').innerHTML = listHtml;
+              status.innerText = "Hierarchy found You can manage roles";
+            }
+          })
+          .ui_GetHierarchyData(rootId, name);
+      }
+
+      function updateRoleAction() {
+        const email = document.getElementById('userEmail').value;
+        const role = document.getElementById('newRoleSelect').value;
+        const status = document.getElementById('status');
+        const isRecursive = document.getElementById('recursiveCheck').checked;
+        
+        if(!email || !selectedFolderId) return;
+
+        status.innerText = isRecursive ? "Updating hierarchy roles" : "Updating the role for this specific folder";
+        
+        const serverFunction = isRecursive ? 'ui_ChangeHierarchyRole' : 'ui_ChangeRole';
+
+        google.script.run
+          .withSuccessHandler(msg => {
+            status.innerText = "Success " + msg;
+            loadHierarchyPermissions();
+          })[serverFunction](selectedFolderId, email, role);
+      }
+
+      function callDelete() {
+        const term = document.getElementById('deleteTerm').value;
+        const status = document.getElementById('status');
+        
+        if(!selectedFolderId || !term) return;
+
+        if(!confirm("Are you sure you want to delete the files")) return;
+
+        status.innerText = "Deleting files";
+        google.script.run
+          .withSuccessHandler(msg => status.innerText = msg)
+          .ui_DeleteFiles(selectedFolderId, term);
+      }
+    </script>
+  </body>
+</html>
