@@ -1,142 +1,1599 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-      body { padding: 20px; background-color: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
-      .card { margin-bottom: 20px; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-      .status-box { font-size: 0.85rem; padding: 10px; border-radius: 5px; background: #e9ecef; min-height: 40px; }
-      #user-list { max-height: 300px; overflow-y: auto; }
-      .delete-zone { border-top: 2px solid #dee2e6; padding-top: 20px; margin-top: 30px; }
-      .folder-label { font-size: 0.7rem; color: #6c757d; display: block; }
-    </style>
-  </head>
-  <body>
+<html lang="ro">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
 
-    <div class="card p-3">
-      <label class="form-label fw-bold">ID Folder Root Source</label>
-      <input type="text" id="rootId" class="form-control" placeholder="Enter root folder ID">
-    </div>
+  <style>
+    :root {
+      --bg: #f3f5fa;
+      --ink: #17243b;
+      --muted: #66758b;
+      --line: #dde4ef;
+      --blue: #315ce8;
+    }
 
-    <div class="card p-3">
-      <h6 class="fw-bold">Step 1 Find Hierarchy Access</h6>
-      <div class="input-group mb-3">
-        <input type="text" id="targetFolderName" class="form-control" placeholder="Folder name">
-        <button class="btn btn-primary" onclick="loadHierarchyPermissions()">Search Hierarchy Access</button>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px system-ui, sans-serif;
+    }
+
+    main {
+      max-width: 1250px;
+      margin: auto;
+      padding: 32px 22px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    h2 {
+      font-size: 17px;
+      margin: 0 0 16px;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .tag,
+    .badge {
+      background: #eaf0ff;
+      color: #3153bc;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .tabs button {
+      background: white;
+      color: var(--muted);
+    }
+
+    .tabs button.active {
+      background: var(--ink);
+      color: white;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 20px #17243b05;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+
+    .grow {
+      flex: 1;
+      min-width: 160px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 650;
+      margin-bottom: 7px;
+      color: var(--muted);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 11px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid #bdd0ff;
+      border-color: var(--blue);
+    }
+
+    button {
+      border: 0;
+      border-radius: 9px;
+      background: var(--blue);
+      color: white;
+      font: 600 13px system-ui;
+      padding: 12px 17px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #edf1f8;
+      color: var(--ink);
+    }
+
+    button.danger {
+      background: #b4344c;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .hint {
+      font-size: 12px;
+    }
+
+    .people {
+      max-height: 230px;
+      overflow: auto;
+      margin: 12px 0;
+    }
+
+    .person {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 400;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .person input,
+    .inline input {
+      width: auto;
+    }
+
+    .inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 12px 0;
+    }
+
+    .status {
+      position: sticky;
+      bottom: 12px;
+      background: #17243b;
+      color: white;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      box-shadow: 0 6px 25px #17243b25;
+      z-index: 3;
+    }
+
+    .status button {
+      background: #526580;
+    }
+
+    .tablewrap {
+      overflow: auto;
+      max-height: 610px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12px;
+    }
+
+    th {
+      text-align: left;
+      background: #f6f8fc;
+      color: var(--muted);
+      position: sticky;
+      top: 0;
+    }
+
+    th,
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    td:first-child {
+      min-width: 230px;
+      overflow-wrap: anywhere;
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar > * {
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      gap: 10px;
+    }
+
+    .error {
+      color: #b4344c;
+    }
+
+    .note {
+      background: #fff7e8;
+      padding: 12px;
+      border-radius: 9px;
+      color: #77551e;
+      font-size: 12px;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    #stats {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 12px 0;
+    }
+
+    details {
+      margin-top: 18px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: #a33449;
+      font-weight: 650;
+    }
+
+    progress {
+      width: 100%;
+      height: 6px;
+      margin: 10px 0;
+      accent-color: var(--blue);
+    }
+
+    @media (max-width: 760px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      main {
+        padding: 20px 12px;
+      }
+
+      .card {
+        padding: 16px;
+      }
+
+      header .tag {
+        display: none;
+      }
+
+      .tabs button {
+        flex: 1;
+        padding: 11px 8px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Drive Manager</h1>
+        <p>Foldere, permisiuni si istoric intr-un singur loc.</p>
       </div>
-      
-      <div id="permissions-section" style="display:none;">
-        <label class="small fw-bold text-secondary">Hierarchy users and roles</label>
-        <div id="user-list" class="list-group mb-3"></div>
-      </div>
-    </div>
 
-    <div id="role-management" class="card p-3" style="display:none;">
-      <h6 class="fw-bold">Step 2 Modify roles</h6>
-      <input type="email" id="userEmail" class="form-control mb-2" placeholder="User email">
-      
-      <div class="mb-2">
-        <small class="text-muted">New Role</small>
-        <select id="newRoleSelect" class="form-select mb-2">
-          <option value="reader">Viewer</option>
+      <span class="tag">Google Drive workspace</span>
+    </header>
+
+    <nav class="tabs">
+      <button class="active" data-tab="manage">Gestionare</button>
+      <button data-tab="audit">Verificare acces</button>
+      <button data-tab="history">Istoric</button>
+    </nav>
+
+    <section id="manage">
+      <div class="card">
+        <h2>1. Alege folderul</h2>
+
+        <div class="row">
+          <div class="grow">
+            <label for="root">Root folder ID sau link</label>
+            <input
+              id="root"
+              placeholder="Folderul mare care contine toate subfolderele"
+            >
+          </div>
+
+          <button id="load">Incarca subfoldere</button>
+        </div>
+
+        <div class="grid" style="margin-top:16px">
+          <div>
+            <label for="folderSearch">Cauta in subfolderele directe</label>
+            <input
+              id="folderSearch"
+              placeholder="Accepta cratime, spatii si diacritice"
+            >
+          </div>
+
+          <div>
+            <label for="folder">Folder de scanat</label>
+            <select id="folder">
+              <option value="">Incarca mai intai un root</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="hint">
+          Selectia foloseste ID-ul, inclusiv pentru foldere cu acelasi nume.
+          Scanarea include toate nivelurile, folderele si fisierele.
+          Shortcut-urile sunt listate, fara a urmari tinta.
+        </p>
+
+        <button id="scan">Scaneaza folderul selectat</button>
+      </div>
+
+      <div class="card">
+        <h2>2. Actualizeaza persoane</h2>
+
+        <div class="grid">
+          <div>
+            <label for="emails">
+              Adauga emailuri separate prin spatiu, virgula sau rand nou
+            </label>
+
+            <textarea
+              id="emails"
+              placeholder="nume@example.com"
+            ></textarea>
+
+            <button id="addPeople" class="secondary">
+              Adauga la selectie
+            </button>
+
+            <div class="people" id="people"></div>
+
+            <div class="row">
+              <div class="grow">
+                <label for="peopleCount">
+                  Cate persoane selectezi din lista
+                </label>
+
+                <input
+                  id="peopleCount"
+                  type="number"
+                  min="0"
+                  value="0"
+                >
+              </div>
+
+              <button id="selectCount" class="secondary">
+                Selecteaza primele N
+              </button>
+            </div>
+
+            <p id="selectedCount" class="hint">
+              0 persoane selectate
+            </p>
+          </div>
+
+          <div>
+            <label for="newRole">Rol nou</label>
+
+            <select id="newRole">
+              <option value="reader">Viewer</option>
+              <option value="commenter">Commenter</option>
+              <option value="writer">Editor</option>
+              <option value="REMOVE">
+                Elimina permisiunea individuala
+              </option>
+            </select>
+
+            <label for="scope" style="margin-top:16px">
+              Unde se aplica
+            </label>
+
+            <select id="scope">
+              <option value="root">
+                Doar folderul selectat
+              </option>
+              <option value="folders">
+                Folderul si toate subfolderele
+              </option>
+              <option value="all">
+                Folderul, subfolderele si toate fisierele
+              </option>
+            </select>
+
+            <p class="hint">
+              Permisiunile mostenite se modifica la sursa.
+              Owner si rolurile administrative nu se modifica.
+              Eliminarea permisiunii individuale nu elimina accesul
+              prin grup sau link.
+            </p>
+
+            <button id="update">
+              Aplica persoanelor selectate
+            </button>
+          </div>
+        </div>
+
+        <details>
+          <summary>Mutare fisiere in cos</summary>
+
+          <p class="hint">
+            Se aplica fisierelor din ultima scanare completa,
+            pe toate nivelurile. Potrivire literala, sensibila la
+            litere mari/mici. Folderele raman.
+          </p>
+
+          <div class="row">
+            <input
+              class="grow"
+              id="deleteTerm"
+              placeholder="Text continut in numele fisierului"
+            >
+
+            <button id="trash" class="danger">
+              Previzualizeaza stergerea
+            </button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="audit" class="hidden">
+      <div class="card">
+        <h2>Verifica accesul unei persoane</h2>
+
+        <div class="grid">
+          <div>
+            <label for="auditRoot">Root folder ID sau link</label>
+
+            <input
+              id="auditRoot"
+              placeholder="Folderul de la cel mai inalt nivel"
+            >
+          </div>
+
+          <div>
+            <label for="auditEmail">Emailul persoanei</label>
+
+            <input
+              id="auditEmail"
+              type="email"
+              placeholder="nume@example.com"
+            >
+          </div>
+        </div>
+
+        <p class="hint">
+          Scaneaza root-ul si toate elementele vizibile contului
+          care ruleaza aplicatia. Rezultatele nu includ elementele
+          pe care acel cont nu le poate lista.
+        </p>
+
+        <div class="note">
+          Permisiunile asociate exact emailului sunt afisate separat
+          de accesul prin link. Apartenenta la grupuri si eligibilitatea
+          pentru accesul de domeniu nu pot fi confirmate doar din email.
+          Rezultatele posibile sunt marcate explicit.
+          Permisiunile doar pentru metadate nu inseamna acces la continut.
+        </div>
+
+        <button id="auditStart">Verifica toate nivelurile</button>
+      </div>
+    </section>
+
+    <section id="results" class="card">
+      <h2 id="resultsTitle">Rezultatele scanarii</h2>
+
+      <div class="toolbar">
+        <input
+          id="textFilter"
+          placeholder="Filtreaza cale, nume sau email"
+        >
+
+        <select id="roleFilter">
+          <option value="">Toate permisiunile</option>
+          <option value="owner">Owner</option>
+          <option value="organizer">Manager</option>
+          <option value="fileOrganizer">Content manager</option>
           <option value="writer">Editor</option>
-          <option value="REMOVE">Remove Access</option>
+          <option value="commenter">Commenter</option>
+          <option value="reader">Viewer</option>
+          <option value="ERROR">Erori</option>
         </select>
 
-        <div class="form-check form-switch mb-3">
-          <input class="form-check-input" type="checkbox" id="recursiveCheck" checked>
-          <label class="form-check-label small text-muted" for="recursiveCheck">Apply to all subfolders</label>
-        </div>
+        <select id="sort">
+          <option value="path">Sorteaza dupa cale</option>
+          <option value="role">Sorteaza dupa permisiune</option>
+        </select>
       </div>
-      <button class="btn btn-success btn-sm w-100" onclick="updateRoleAction()">Save Role Change</button>
-    </div>
 
-    <div class="delete-zone">
-      <div class="alert alert-warning">
-        <h6 class="fw-bold text-danger">Danger zone</h6>
-        <p class="small mb-2">You will be able to delete any files from the selected folder and its ramifications</p>
-        <input type="text" id="deleteTerm" class="form-control mb-2" placeholder="Delete keyword">
-        <button class="btn btn-danger w-100" id="btnDelete" onclick="callDelete()">
-          Delete files from <span id="displayFolderName" class="fw-bold underline">none</span>
-        </button>
+      <label class="inline" id="possibleLabel">
+        <input id="possible" type="checkbox">
+        Include acces posibil prin grup / domeniu
+      </label>
+
+      <div id="stats"></div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Element / cale</th>
+              <th>Email / beneficiar</th>
+              <th>Permisiune</th>
+              <th>Sursa / detalii</th>
+            </tr>
+          </thead>
+
+          <tbody id="rows"></tbody>
+        </table>
       </div>
+
+      <div class="foot">
+        <button id="prev" class="secondary">Inapoi</button>
+        <span id="pageLabel"></span>
+        <button id="next" class="secondary">Inainte</button>
+      </div>
+    </section>
+
+    <section id="history" class="card hidden">
+      <div class="row">
+        <h2 class="grow">Istoricul operatiilor</h2>
+        <button id="refreshHistory" class="secondary">Reincarca</button>
+      </div>
+
+      <p class="hint">
+        Istoric persistent in Google Sheets, creat automat la prima
+        operatie. IN_CURS inseamna ca rezultatul nu a fost confirmat;
+        verifica Drive inainte de repetare.
+        Operatiile anterioare instalarii acestei versiuni nu sunt recuperate.
+      </p>
+
+      <a id="historyLink" target="_blank" rel="noopener">
+        Deschide istoricul complet
+      </a>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data / element</th>
+              <th>Persoana</th>
+              <th>Schimbare</th>
+              <th>Rezultat</th>
+            </tr>
+          </thead>
+
+          <tbody id="historyRows"></tbody>
+        </table>
+      </div>
+
+      <button id="moreHistory" class="secondary">Mai multe</button>
+    </section>
+
+    <progress id="progress" value="0" max="1"></progress>
+
+    <div class="status">
+      <span id="status" role="status" aria-live="polite">
+        Pregatit.
+      </span>
+
+      <button id="stop" class="hidden">Opreste</button>
     </div>
+  </main>
 
-    <div id="status" class="status-box mt-3 text-center">Waiting for input</div>
+  <script>
+    const $ = id => document.getElementById(id);
 
-    <script>
-      let selectedFolderId = ""; 
+    const state = {
+      tab: 'manage',
+      busy: false,
+      stop: false,
+      root: null,
+      folders: [],
+      people: new Map(),
+      manage: null,
+      audit: null,
+      page: 0,
+      historyNext: null
+    };
 
-      function loadHierarchyPermissions() {
-        const rootId = document.getElementById('rootId').value;
-        const name = document.getElementById('targetFolderName').value;
-        const status = document.getElementById('status');
+    const roles = {
+      owner: 'Owner',
+      organizer: 'Manager',
+      fileOrganizer: 'Content manager',
+      writer: 'Editor',
+      commenter: 'Commenter',
+      reader: 'Viewer',
+      REMOVE: 'Elimina',
+      ERROR: 'Eroare',
+      NONE: 'Fara permisiuni returnate'
+    };
 
-        if(!rootId || !name) { 
-          status.innerText = "Enter root id and folder name"; 
-          return; 
+    const folderType = 'application/vnd.google-apps.folder';
+
+    const esc = value =>
+      String(value == null ? '' : value).replace(
+        /[&<>"']/g,
+        c => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[c])
+      );
+
+    const norm = value =>
+      String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim()
+        .replace(/\s+/g, ' ');
+
+    const matches = (a, b) =>
+      norm(a).includes(norm(b)) ||
+      norm(a).replace(/ /g, '').includes(
+        norm(b).replace(/ /g, '')
+      );
+
+    const validEmail = value =>
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+    function rpc(name, ...args) {
+      return new Promise((resolve, reject) =>
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)[name](...args)
+      );
+    }
+
+    function status(text) {
+      $('status').textContent = text;
+    }
+
+    function checkStop() {
+      if (state.stop) {
+        throw new Error(
+          'Operatie oprita. Rezultatele deja obtinute raman; ' +
+          'modificarile deja facute nu sunt anulate.'
+        );
+      }
+    }
+
+    async function run(task) {
+      if (state.busy) {
+        return;
+      }
+
+      state.busy = true;
+      state.stop = false;
+
+      document
+        .querySelectorAll('button,input,select,textarea')
+        .forEach(e => e.disabled = true);
+
+      $('stop').disabled = false;
+      $('stop').classList.remove('hidden');
+
+      try {
+        await task();
+      } catch (e) {
+        status(e.message || String(e));
+      } finally {
+        state.busy = false;
+
+        document
+          .querySelectorAll('button,input,select,textarea')
+          .forEach(e => e.disabled = false);
+
+        $('stop').classList.add('hidden');
+
+        render();
+      }
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      state.page = 0;
+
+      ['manage', 'audit', 'history'].forEach(id =>
+        $(id).classList.toggle('hidden', id !== tab)
+      );
+
+      document.querySelectorAll('[data-tab]').forEach(e =>
+        e.classList.toggle('active', e.dataset.tab === tab)
+      );
+
+      $('results').classList.toggle('hidden', tab === 'history');
+
+      render();
+
+      if (tab === 'history') {
+        run(() => history(true));
+      }
+    }
+
+    function invalidate() {
+      state.manage = null;
+      state.people.clear();
+
+      renderPeople();
+      render();
+    }
+
+    function folderOptions() {
+      const old = $('folder').value;
+
+      const folders = state.folders.filter(f =>
+        matches(f.name, $('folderSearch').value)
+      );
+
+      const options = state.root
+        ? [state.root, ...folders]
+        : [];
+
+      $('folder').innerHTML = options.map(f =>
+        '<option value="' + esc(f.id) + '">' +
+        esc(
+          (f.id === state.root.id ? '[Root] ' : '') +
+          f.name + ' · ' + f.id.slice(-8)
+        ) +
+        '</option>'
+      ).join('');
+
+      if (options.some(f => f.id === old)) {
+        $('folder').value = old;
+      }
+
+      if (old !== $('folder').value) {
+        invalidate();
+      }
+    }
+
+    async function loadFolders() {
+      state.root = null;
+      state.folders = [];
+
+      invalidate();
+
+      $('folder').innerHTML = '';
+
+      const root = await rpc('ui_Root', $('root').value);
+
+      let token = '';
+      const folders = [];
+
+      do {
+        checkStop();
+
+        status('Citesc subfolderele directe: ' + folders.length);
+
+        const data = await rpc(
+          'ui_Children',
+          root.id,
+          token,
+          true
+        );
+
+        folders.push(...data.files);
+        token = data.next;
+      } while (token);
+
+      state.root = root;
+
+      state.folders = folders.sort((a, b) =>
+        a.name.localeCompare(b.name, 'ro', { numeric: true })
+      );
+
+      folderOptions();
+
+      status(
+        folders.length +
+        ' subfoldere directe gasite. Alege unul si porneste scanarea.'
+      );
+    }
+
+    async function scanTree(root, mode, email) {
+      const data = {
+        root: root,
+        items: [],
+        rows: [],
+        errors: 0,
+        complete: false,
+        email: email || ''
+      };
+
+      state[mode] = data;
+      state.page = 0;
+
+      if (mode === 'manage') {
+        state.people.clear();
+        renderPeople();
+      }
+
+      const queue = [{
+        ...root,
+        path: root.name
+      }];
+
+      const seen = new Set([root.id]);
+
+      for (let pos = 0; pos < queue.length; pos++) {
+        checkStop();
+
+        const item = queue[pos];
+
+        data.items.push(item);
+
+        status(
+          'Descopar elementele: ' +
+          data.items.length + ' / ' + queue.length
+        );
+
+        if (item.mimeType !== folderType) {
+          continue;
         }
-        
-        status.innerText = "Searching for hierarchy and permissions";
 
-        google.script.run
-          .withSuccessHandler(data => {
-            if (data.error) {
-              status.innerText = "Error " + data.error;
-            } else {
-              selectedFolderId = data.id;
-              document.getElementById('displayFolderName').innerText = data.name;
-              document.getElementById('permissions-section').style.display = "block";
-              document.getElementById('role-management').style.display = "block";
-              
-              const listHtml = data.access.map(p => 
-                `<div class="list-group-item small">
-                  <span class="folder-label">${p.folder}</span>
-                  <div class="d-flex justify-content-between align-items-center">
-                    ${p.email} <span class="badge bg-info text-dark">${p.role}</span>
-                  </div>
-                </div>`
-              ).join("");
-              
-              document.getElementById('user-list').innerHTML = listHtml;
-              status.innerText = "Hierarchy found You can manage roles";
+        let token = '';
+
+        try {
+          do {
+            checkStop();
+
+            const page = await rpc(
+              'ui_Children',
+              item.id,
+              token,
+              false
+            );
+
+            page.files.forEach(file => {
+              if (!seen.has(file.id)) {
+                seen.add(file.id);
+
+                queue.push({
+                  ...file,
+                  path: item.path + ' / ' + file.name
+                });
+              }
+            });
+
+            token = page.next;
+          } while (token);
+        } catch (e) {
+          if (state.stop) {
+            throw e;
+          }
+
+          data.errors++;
+
+          data.rows.push({
+            item: item,
+            email: '',
+            role: 'ERROR',
+            source: 'Listare incompleta: ' + e.message
+          });
+        }
+      }
+
+      const byId = new Map(
+        data.items.map(item => [item.id, item])
+      );
+
+      $('progress').max = Math.max(1, data.items.length);
+
+      for (let i = 0; i < data.items.length; i += 8) {
+        checkStop();
+
+        status(
+          'Citesc permisiuni: ' +
+          i + ' / ' + data.items.length
+        );
+
+        const batch = await rpc(
+          'ui_Permissions',
+          data.items.slice(i, i + 8).map(f => f.id)
+        );
+
+        for (const result of batch) {
+          const item = byId.get(result.id);
+
+          if (result.error) {
+            data.errors++;
+
+            data.rows.push({
+              item: item,
+              email: '',
+              role: 'ERROR',
+              source: result.error
+            });
+
+            continue;
+          }
+
+          if (
+            mode === 'manage' &&
+            !result.permissions.length
+          ) {
+            data.rows.push({
+              item: item,
+              email: '',
+              role: 'NONE',
+              source: 'API nu a returnat permisiuni.'
+            });
+          }
+
+          for (const p of result.permissions) {
+            const addr = String(
+              p.emailAddress || ''
+            ).toLowerCase();
+
+            let possible = false;
+            let source = p.type;
+
+            if (mode === 'audit') {
+              if (
+                p.type === 'user' &&
+                addr === email
+              ) {
+                source = 'Email identificat';
+              } else if (p.type === 'anyone') {
+                source = 'Acces prin link / public';
+              } else if (p.type === 'group') {
+                source = 'Posibil: apartenenta la grup neverificata';
+                possible = true;
+              } else if (
+                p.type === 'domain' &&
+                email.split('@')[1] ===
+                  String(p.domain || '').toLowerCase()
+              ) {
+                source = 'Posibil: eligibilitate domeniu neverificata';
+                possible = true;
+              } else {
+                continue;
+              }
             }
+
+            const details = p.permissionDetails || [];
+
+            if (details.length) {
+              source += details.every(d => d.inherited)
+                ? ' · mostenita'
+                : details.some(d => d.inherited)
+                  ? ' · directa + mostenita'
+                  : ' · directa';
+            } else {
+              source += ' · origine neprecizata de API';
+            }
+
+            const from = [
+              ...new Set(
+                details
+                  .map(d => d.inheritedFrom)
+                  .filter(Boolean)
+              )
+            ];
+
+            if (from.length) {
+              source += ' · sursa: ' + from.join(', ');
+            }
+
+            if (p.view) {
+              source += ' · vedere: ' + p.view;
+
+              if (p.view === 'metadata') {
+                possible = true;
+              }
+            }
+
+            if (p.expirationTime) {
+              source += ' · expira: ' + p.expirationTime;
+
+              if (
+                new Date(p.expirationTime).getTime() <= Date.now()
+              ) {
+                source += ' · expirata';
+                possible = true;
+              }
+            }
+
+            data.rows.push({
+              item: item,
+              email:
+                p.emailAddress ||
+                p.domain ||
+                'Oricine cu linkul',
+              role: p.role,
+              source: source,
+              possible: possible
+            });
+
+            if (
+              mode === 'manage' &&
+              p.type === 'user' &&
+              addr &&
+              !state.people.has(addr)
+            ) {
+              state.people.set(addr, false);
+            }
+          }
+        }
+
+        $('progress').value = Math.min(
+          i + 8,
+          data.items.length
+        );
+
+        render();
+      }
+
+      checkStop();
+
+      data.complete = data.errors === 0;
+
+      if (mode === 'manage') {
+        renderPeople();
+      }
+
+      status(
+        'Scanare ' +
+        (data.complete ? 'finalizata' : 'partiala') +
+        ': ' + data.items.length +
+        ' elemente, ' + data.errors + ' erori.'
+      );
+
+      render();
+    }
+
+    function renderPeople() {
+      $('people').innerHTML = [...state.people].map(
+        ([email, checked]) =>
+          '<label class="person">' +
+          '<input type="checkbox" data-email="' +
+          esc(email) + '" ' +
+          (checked ? 'checked' : '') + '>' +
+          esc(email) +
+          '</label>'
+      ).join('');
+
+      $('people').querySelectorAll('input').forEach(e => {
+        e.disabled = state.busy;
+
+        e.onchange = () => {
+          state.people.set(e.dataset.email, e.checked);
+          countPeople();
+        };
+      });
+
+      countPeople();
+    }
+
+    function countPeople() {
+      const n = [...state.people.values()]
+        .filter(Boolean)
+        .length;
+
+      $('selectedCount').textContent =
+        n + ' selectate din ' + state.people.size;
+
+      $('peopleCount').max = state.people.size;
+      $('peopleCount').value = n;
+    }
+
+    function render() {
+      if (state.tab === 'history') {
+        return;
+      }
+
+      const data = state[state.tab];
+
+      $('possibleLabel').classList.toggle(
+        'hidden',
+        state.tab !== 'audit'
+      );
+
+      $('resultsTitle').textContent =
+        state.tab === 'audit'
+          ? 'Acces identificat si acces posibil'
+          : 'Permisiunile din folderul selectat';
+
+      let rows = data
+        ? data.rows.filter(r =>
+            (
+              state.tab !== 'audit' ||
+              !r.possible ||
+              $('possible').checked
+            ) &&
+            (
+              !$('roleFilter').value ||
+              r.role === $('roleFilter').value
+            ) &&
+            matches(
+              r.item.path + ' ' + r.email,
+              $('textFilter').value
+            )
+          )
+        : [];
+
+      rows = rows.slice().sort((a, b) =>
+        (
+          $('sort').value === 'role'
+            ? a.role.localeCompare(b.role)
+            : 0
+        ) ||
+        a.item.path.localeCompare(
+          b.item.path,
+          'ro',
+          { numeric: true }
+        )
+      );
+
+      const pages = Math.max(
+        1,
+        Math.ceil(rows.length / 100)
+      );
+
+      state.page = Math.min(state.page, pages - 1);
+
+      $('rows').innerHTML = rows
+        .slice(state.page * 100, (state.page + 1) * 100)
+        .map(r =>
+          '<tr>' +
+          '<td>' +
+          '<a target="_blank" rel="noopener" ' +
+          'href="https://drive.google.com/open?id=' +
+          encodeURIComponent(r.item.id) + '">' +
+          esc(r.item.path) +
+          '</a>' +
+          '<div class="hint">' +
+          (r.item.mimeType === folderType ? 'Folder' : 'Fisier') +
+          '</div>' +
+          '</td>' +
+          '<td>' + esc(r.email) + '</td>' +
+          '<td><span class="badge">' +
+          esc(roles[r.role] || r.role) +
+          '</span></td>' +
+          '<td class="' +
+          (r.role === 'ERROR' ? 'error' : '') +
+          '">' + esc(r.source) + '</td>' +
+          '</tr>'
+        )
+        .join('');
+
+      $('stats').textContent = data
+        ? data.items.length + ' elemente scanate · ' +
+          rows.length + ' randuri filtrate · ' +
+          data.errors + ' erori · ' +
+          (
+            data.complete
+              ? 'Scanare finalizata'
+              : 'Scanare in curs / incompleta'
+          )
+        : 'Nu exista o scanare.';
+
+      $('pageLabel').textContent =
+        (state.page + 1) + ' / ' + pages;
+    }
+
+    function readyData() {
+      const data = state.manage;
+
+      if (
+        !data ||
+        !data.complete ||
+        data.root.id !== $('folder').value
+      ) {
+        throw new Error(
+          'Scaneaza complet folderul selectat, fara erori, ' +
+          'inainte de modificari.'
+        );
+      }
+
+      return data;
+    }
+
+    async function mutate(requests) {
+      let done = 0;
+      const counts = {};
+
+      $('progress').max = requests.length;
+      $('progress').value = 0;
+
+      for (const request of requests) {
+        checkStop();
+
+        status(
+          'Procesez ' + (done + 1) +
+          ' / ' + requests.length +
+          ' · ' + request.path
+        );
+
+        const result = await rpc('ui_Mutate', {
+          ...request,
+          key: crypto.randomUUID()
+        });
+
+        counts[result.status] =
+          (counts[result.status] || 0) + 1;
+
+        done++;
+        $('progress').value = done;
+      }
+
+      status(
+        done + ' operatii procesate: ' +
+        Object.entries(counts)
+          .map(([k, v]) => k + ' ' + v)
+          .join(', ') +
+        '. Vezi istoricul pentru detalii. ' +
+        'Rescaneaza pentru permisiunile actuale.'
+      );
+    }
+
+    async function update() {
+      const data = readyData();
+
+      const emails = [...state.people]
+        .filter(([email, checked]) => checked)
+        .map(([email]) => email);
+
+      if (!emails.length) {
+        throw new Error('Selecteaza cel putin o persoana.');
+      }
+
+      const scope = $('scope').value;
+
+      const items = data.items.filter(f =>
+        scope === 'all' ||
+        (
+          scope === 'root'
+            ? f.id === data.root.id
+            : f.mimeType === folderType
+        )
+      );
+
+      const role = $('newRole').value;
+
+      if (!confirm(
+        'Aplica ' + roles[role] +
+        ' pentru ' + emails.length +
+        ' persoane pe ' + items.length +
+        ' elemente?\n\n' +
+        emails.join('\n') +
+        '\n\nFolder: ' + data.root.name
+      )) {
+        return;
+      }
+
+      data.complete = false;
+
+      const requests = [];
+
+      items.forEach(item =>
+        emails.forEach(email =>
+          requests.push({
+            action: 'ROLE',
+            id: item.id,
+            path: item.path,
+            email: email,
+            role: role
           })
-          .ui_GetHierarchyData(rootId, name);
+        )
+      );
+
+      await mutate(requests);
+    }
+
+    async function trash() {
+      const data = readyData();
+      const term = $('deleteTerm').value.trim();
+
+      if (!term) {
+        throw new Error(
+          'Introdu textul cautat in numele fisierelor.'
+        );
       }
 
-      function updateRoleAction() {
-        const email = document.getElementById('userEmail').value;
-        const role = document.getElementById('newRoleSelect').value;
-        const status = document.getElementById('status');
-        const isRecursive = document.getElementById('recursiveCheck').checked;
-        
-        if(!email || !selectedFolderId) return;
+      const items = data.items.filter(f =>
+        f.mimeType !== folderType &&
+        f.name.includes(term)
+      );
 
-        status.innerText = isRecursive ? "Updating hierarchy roles" : "Updating the role for this specific folder";
-        
-        const serverFunction = isRecursive ? 'ui_ChangeHierarchyRole' : 'ui_ChangeRole';
-
-        google.script.run
-          .withSuccessHandler(msg => {
-            status.innerText = "Success " + msg;
-            loadHierarchyPermissions();
-          })[serverFunction](selectedFolderId, email, role);
+      if (!items.length) {
+        throw new Error('Nu exista fisiere care corespund.');
       }
 
-      function callDelete() {
-        const term = document.getElementById('deleteTerm').value;
-        const status = document.getElementById('status');
-        
-        if(!selectedFolderId || !term) return;
-
-        if(!confirm("Are you sure you want to delete the files")) return;
-
-        status.innerText = "Deleting files";
-        google.script.run
-          .withSuccessHandler(msg => status.innerText = msg)
-          .ui_DeleteFiles(selectedFolderId, term);
+      if (!confirm(
+        'Muta in cos ' + items.length +
+        ' fisiere?\n\n' +
+        items
+          .slice(0, 20)
+          .map(f => f.path)
+          .join('\n') +
+        (
+          items.length > 20
+            ? '\n... si inca ' + (items.length - 20)
+            : ''
+        )
+      )) {
+        return;
       }
-    </script>
-  </body>
+
+      data.complete = false;
+
+      await mutate(
+        items.map(item => ({
+          action: 'TRASH',
+          id: item.id,
+          path: item.path,
+          term: term
+        }))
+      );
+    }
+
+    async function history(reset) {
+      if (!reset && state.historyNext === null) {
+        return;
+      }
+
+      const data = await rpc(
+        'ui_History',
+        reset ? 0 : state.historyNext
+      );
+
+      if (reset) {
+        $('historyRows').innerHTML = '';
+      }
+
+      $('historyRows').insertAdjacentHTML(
+        'beforeend',
+        data.rows.map(r =>
+          '<tr>' +
+          '<td>' +
+          esc(r[1]) + '<br>' +
+          esc(r[4]) + '<br>' +
+          '<small>' + esc(r[2]) + '</small>' +
+          '</td>' +
+          '<td>' + esc(r[5]) + '</td>' +
+          '<td>' +
+          esc(r[3]) + '<br>' +
+          esc(r[6]) + ' → ' + esc(r[7]) +
+          '</td>' +
+          '<td><b>' + esc(r[8]) + '</b><br>' +
+          esc(r[9]) +
+          '</td>' +
+          '</tr>'
+        ).join('')
+      );
+
+      state.historyNext = data.next;
+
+      $('moreHistory').classList.toggle(
+        'hidden',
+        data.next === null
+      );
+
+      $('historyLink').classList.toggle(
+        'hidden',
+        !data.url
+      );
+
+      if (data.url) {
+        $('historyLink').href = data.url;
+      }
+
+      status('Istoric incarcat.');
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(e =>
+      e.onclick = () => setTab(e.dataset.tab)
+    );
+
+    $('stop').onclick = () => {
+      state.stop = true;
+
+      status(
+        'Oprire solicitata. Astept finalizarea cererii curente.'
+      );
+    };
+
+    $('load').onclick = () => run(loadFolders);
+
+    $('root').oninput = () => {
+      state.root = null;
+      state.folders = [];
+
+      $('folder').innerHTML = '';
+
+      invalidate();
+    };
+
+    $('folderSearch').oninput = folderOptions;
+
+    $('folder').onchange = invalidate;
+
+    $('scan').onclick = () => run(async () => {
+      if (!$('folder').value) {
+        throw new Error('Alege un folder.');
+      }
+
+      await scanTree(
+        await rpc('ui_Root', $('folder').value),
+        'manage'
+      );
+    });
+
+    $('auditStart').onclick = () => run(async () => {
+      const email = $('auditEmail')
+        .value
+        .trim()
+        .toLowerCase();
+
+      if (!validEmail(email)) {
+        throw new Error('Introdu un email valid.');
+      }
+
+      await scanTree(
+        await rpc('ui_Root', $('auditRoot').value),
+        'audit',
+        email
+      );
+    });
+
+    $('auditEmail').oninput =
+      $('auditRoot').oninput = () => {
+        state.audit = null;
+        render();
+      };
+
+    $('addPeople').onclick = () => {
+      const emails = $('emails')
+        .value
+        .toLowerCase()
+        .split(/[\s,;]+/)
+        .filter(Boolean);
+
+      if (emails.some(e => !validEmail(e))) {
+        return status('Lista contine un email invalid.');
+      }
+
+      emails.forEach(e => state.people.set(e, true));
+
+      $('emails').value = '';
+
+      renderPeople();
+    };
+
+    $('selectCount').onclick = () => {
+      const n = Number($('peopleCount').value);
+
+      if (
+        !Number.isInteger(n) ||
+        n < 0 ||
+        n > state.people.size
+      ) {
+        return status('Numar de persoane invalid.');
+      }
+
+      [...state.people.keys()].forEach((email, i) =>
+        state.people.set(email, i < n)
+      );
+
+      renderPeople();
+    };
+
+    $('update').onclick = () => run(update);
+
+    $('trash').onclick = () => run(trash);
+
+    [
+      'textFilter',
+      'roleFilter',
+      'sort',
+      'possible'
+    ].forEach(id =>
+      $(id).oninput = () => {
+        state.page = 0;
+        render();
+      }
+    );
+
+    $('prev').onclick = () => {
+      state.page = Math.max(0, state.page - 1);
+      render();
+    };
+
+    $('next').onclick = () => {
+      state.page++;
+      render();
+    };
+
+    $('refreshHistory').onclick = () =>
+      run(() => history(true));
+
+    $('moreHistory').onclick = () =>
+      run(() => history(false));
+
+    render();
+  </script>
+</body>
 </html>

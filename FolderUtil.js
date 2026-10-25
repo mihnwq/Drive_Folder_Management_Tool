@@ -1,326 +1,216 @@
-class FolderUtil
-{
+class FolderUtil {
+  static get folderType() {
+    return 'application/vnd.google-apps.folder';
+  }
 
-//Specify the root folder.
-  constructor(id = null)
-  {
-     this.currentFolder = null;
+  static normalize(value) {
+    return String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
 
-    if(id !== null)
-    {
+  static matches(name, term) {
+    const a = this.normalize(name);
+    const b = this.normalize(term);
 
-      try 
-      {
-        this.currentFolder = DriveApp.getFolderById(id);
-      } catch (e) 
-      {
-        console.error("ID_Invalid" + e.message);
+    return !b ||
+      a.includes(b) ||
+      a.replace(/ /g, '').includes(b.replace(/ /g, ''));
+  }
+
+  static id(value) {
+    const text = String(value || '').trim();
+    const match =
+      text.match(/\/folders\/([\w-]+)/) ||
+      text.match(/[?&]id=([\w-]+)/);
+
+    const id = match ? match[1] : text;
+
+    if (!/^[\w-]+$/.test(id)) {
+      throw new Error('Introdu un ID sau un link valid de folder.');
+    }
+
+    return id;
+  }
+
+  static file(id) {
+    return Drive.Files.get(this.id(id), {
+      supportsAllDrives: true,
+      fields: 'id,name,mimeType,trashed,webViewLink,capabilities(canShare,canTrash)'
+    });
+  }
+
+  static folder(id) {
+    const file = this.file(id);
+
+    if (file.trashed || file.mimeType !== this.folderType) {
+      throw new Error('ID-ul nu indica un folder activ.');
+    }
+
+    return file;
+  }
+
+  static children(id, token, foldersOnly) {
+    const q =
+      "'" + this.id(id) + "' in parents and trashed = false" +
+      (foldersOnly ? " and mimeType = '" + this.folderType + "'" : '');
+
+    const args = {
+      q: q,
+      pageSize: 100,
+      fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType,webViewLink)',
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true
+    };
+
+    if (token) {
+      args.pageToken = String(token);
+    }
+
+    const data = Drive.Files.list(args);
+
+    if (data.incompleteSearch) {
+      throw new Error('Drive a returnat o cautare incompleta. Reincearca scanarea.');
+    }
+
+    return {
+      files: data.files || [],
+      next: data.nextPageToken || ''
+    };
+  }
+
+  static permissions(id) {
+    const result = [];
+    let token = '';
+
+    do {
+      const args = {
+        supportsAllDrives: true,
+        pageSize: 100,
+        fields: 'nextPageToken,permissions(id,type,emailAddress,domain,role,deleted,view,expirationTime,permissionDetails)'
+      };
+
+      if (token) {
+        args.pageToken = token;
       }
 
-    } 
+      const data = Drive.Permissions.list(this.id(id), args);
+
+      result.push(
+        ...(data.permissions || []).filter(p => !p.deleted)
+      );
+
+      token = data.nextPageToken || '';
+    } while (token);
+
+    return result;
   }
 
-  GetCurrentFolder()
-  {
-    return this.currentFolder;
-  }
+  static change(id, email, role) {
+    const file = this.file(id);
 
-  FindFilesBySubstring(substring, targetFolder = null) 
-  {
- 
-  if (!targetFolder ) return ;
-
-  const safeSubstring = substring.replace(/'/g, "\\'");
-
-  const query = "title contains '" + safeSubstring + "' and trashed = false";
-
-  return targetFolder.searchFiles(query);
- }
-
-  GetSubFolders(targetFolder = null) 
-  {
-   if(!targetFolder) return;
-  
-  return targetFolder.getFolders();
-  }
-
-  FindSubFolder(name , targetFolder = null) 
-  {
-    if(!targetFolder) return;
-     
-  const iter = this.currentFolder.getFoldersByName(name);
-  return iter.hasNext() ? iter.next() : null;
-  }
-
-   FindFoldersBySubstring(substring) 
-   {
-   if (!this.currentFolder) return;
-
- 
-  
-   const safeSubstring = substring.replace(/'/g, "\\'");
-
-   
-
-   const query = "title contains '" + safeSubstring + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
-   return this.currentFolder.searchFolders(query);
-   }
- 
-  
-  
- CreateSubFolder(name) 
- {
-    
-    if (this.currentFolder !== null) 
-    {
-      return this.currentFolder.createFolder(name);
-    } else 
-    {  
-      this.currentFolder = DriveApp.createFolder(name);
-      return this.currentFolder;
-    }
- }
-
-
-
-  CreateSpecifciFile(name, content, type = MimeType.PLAIN_TEXT, targetFolder = null)
-  {
-    if (!targetFolder) return null;
-  
-   return targetFolder.createFile(name, content, type);
-
-  }
-
-  DeleteFiles(name = null, type = null, targetFolder = null)
-  {
-    if((!name && !type) || !targetFolder) return;
-
-    const files = targetFolder.getFiles();
-
-    while(files.hasNext())
-    {
-      const file = files.next();
-
-      const nameMatches = name ? file.getName().includes(name) : true;
-
-      const typeMatches = type ? file.getMimeType() === type : true;
-
-     if (nameMatches && typeMatches)
-    {
-      file.setTrashed(true);
+    if (file.trashed) {
+      throw new Error('Elementul este in cos.');
     }
 
+    if (!file.capabilities || !file.capabilities.canShare) {
+      throw new Error('Nu poti modifica partajarea acestui element.');
     }
 
-  }
+    const permissions = this.permissions(id);
 
-  DeleteFilesFromAllSubFolders(name = null, type = null , targetFolder = null)
-  {
-    if(!targetFolder) return;
+    const permission = permissions.find(p =>
+      p.type === 'user' &&
+      String(p.emailAddress || '').toLowerCase() === email
+    );
 
-    this.DeleteFiles(name,type,targetFolder);
+    const before = permission ? permission.role : 'absent';
 
-    const subFolders = this.GetSubFolders(targetFolder);
-
-    while(subFolders.hasNext())
-    {
-       this.DeleteFilesFromAllSubFolders(name,type,subFolders.next());
-    }
-  }
-
- 
-
-   SearchForSpecificFolder(name = null) {
-  if (!name) return null
-  
-  const query = `name contains '${name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
-  
-  try {
-    const folders = Drive.Files.list({
-      q: query,
-      fields: "files(id, name)",
-      includeItemsFromAllDrives: true,
-      supportsAllDrives: true
-    })
-
-    if (folders.files && folders.files.length > 0) {
-      return DriveApp.getFolderById(folders.files[0].id)
-    }
-  } catch (e) {
-    console.log("eroare " + e.message)
-  }
-  return null
-}
-
-
-  SelfDestruct(targetFolder = null)
-  {
-    if(!targetFolder) return;
-
-    targetFolder.setTrashed(true);
-  }
-
-  ///PERMISSIONS SPECIFIC FIELDS:
-
-
-
-GetAccessList(name = null, targetFolder = null) {
-  if (!name && !targetFolder) return []
-
-  let folder = targetFolder || this.SearchForSpecificFolder(name)
-  if (!folder) return []
-
-  const folderId = folder.getId()
-  const accessList = []
-
-  try {
-    
-    const response = Drive.Permissions.list(folderId, {
-      fields: "permissions(emailAddress, role, id, type)",
-      supportsAllDrives: true 
-    })
-
-    response.permissions.forEach(perm => {
-      if (perm.type === "user" || perm.type === "group") {
-        accessList.push({
-          email: perm.emailAddress,
-          role: perm.role.toUpperCase(),
-          id: perm.id 
-        })
-      }
-    })
-  } catch (e) {
-    console.log("eroare la citit permisiuni " + e.message)
-  }
-
-  return accessList
-}
-
-ChangeUserRole(email, newRole, targetFolder = null) {
-  const folder = targetFolder
-  if (!folder) return "nu am primit folder"
-  
-  const folderId = folder.getId()
-  const userEmail = email.toLowerCase()
-
- 
-  const roleMap = { 'EDITOR': 'writer', 'VIEWER': 'reader' }
-  const apiRole = roleMap[newRole] || newRole.toLowerCase()
-
-  try {
-    const currentList = Drive.Permissions.list(folderId, {
-      fields: "permissions(id, emailAddress, role)",
-      supportsAllDrives: true 
-    })
-
-    const existingPerm = currentList.permissions.find(p => 
-      p.emailAddress && p.emailAddress.toLowerCase() === userEmail
-    )
-
-    if (newRole === "REMOVE") {
-      if (existingPerm) {
-       
-        Drive.Permissions.remove(folderId, existingPerm.id, { supportsAllDrives: true })
-        return `acces eliminat pentru ${email}`
-      }
-      return `${email} nu are acces`
+    if (
+      permission &&
+      ['owner', 'organizer', 'fileOrganizer'].includes(permission.role)
+    ) {
+      return {
+        status: 'OMIS',
+        before: before,
+        message: 'Owner si rolurile administrative sunt protejate.'
+      };
     }
 
-    if (existingPerm) {
-      
-      Drive.Permissions.update({ role: apiRole }, folderId, existingPerm.id, {
-        supportsAllDrives: true 
-      })
+    if (role === 'REMOVE' && !permission) {
+      return {
+        status: 'NIMIC',
+        before: before,
+        message: 'Nu exista o permisiune individuala pentru acest email.'
+      };
+    }
+
+    if (permission && permission.role === role) {
+      return {
+        status: 'NIMIC',
+        before: before,
+        message: 'Rolul este deja setat.'
+      };
+    }
+
+    const details =
+      permission && permission.permissionDetails || [];
+
+    if (
+      details.length &&
+      details.every(p => p.inherited === true)
+    ) {
+      return {
+        status: 'OMIS',
+        before: before,
+        message: 'Permisiune mostenita. Modifica sursa mostenirii.'
+      };
+    }
+
+    if (role === 'REMOVE') {
+      Drive.Permissions.remove(id, permission.id, {
+        supportsAllDrives: true
+      });
+    } else if (permission) {
+      Drive.Permissions.update(
+        { role: role },
+        id,
+        permission.id,
+        { supportsAllDrives: true }
+      );
     } else {
-      Drive.Permissions.create({
-        role: apiRole,
-        type: "user",
-        emailAddress: userEmail
-      }, folderId, {
-        sendNotificationEmail: false,
-        supportsAllDrives: true 
-      })
+      Drive.Permissions.create(
+        {
+          type: 'user',
+          emailAddress: email,
+          role: role
+        },
+        id,
+        {
+          supportsAllDrives: true,
+          sendNotificationEmail: false
+        }
+      );
     }
 
-    return `utilizatorul ${email} este acum ${newRole}`
-  } catch (e) {
-    return "eroare la schimbare rol " + e.message
+    const after = this.permissions(id).find(p =>
+      p.type === 'user' &&
+      String(p.emailAddress || '').toLowerCase() === email
+    );
+
+    const actual = after ? after.role : 'absent';
+    const expected = role === 'REMOVE' ? 'absent' : role;
+
+    return {
+      status: actual === expected ? 'OK' : 'VERIFICA',
+      before: before,
+      message:
+        'Permisiune individuala dupa operatie: ' + actual +
+        '. Accesul prin grup, domeniu sau link poate ramane.'
+    };
   }
 }
-
-ChangeHierarchyRole(email, newRole, targetFolder = null) {
-  const folder = targetFolder
-  if (!folder) return
-
-  const folderId = folder.getId()
-  
-  
-  this.ChangeUserRole(email, newRole, folder)
-
-  
-  const query = `'${folderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
-  try {
-    const children = Drive.Files.list({
-      q: query,
-      fields: "files(id, name)",
-      includeItemsFromAllDrives: true, 
-      supportsAllDrives: true 
-    })
-
-    if (children.files && children.files.length > 0) {
-      children.files.forEach(child => {
-      
-        const childFolder = DriveApp.getFolderById(child.id)
-        this.ChangeHierarchyRole(email, newRole, childFolder)
-      })
-    }
-  } catch (e) {
-    console.log("eroare in ierare " + e.message)
-  }
-}
-
-
-GetHierarchyAccessList(targetFolder = null) {
-  const folder = targetFolder
-  if (!folder) return []
-
-  const folderId = folder.getId()
-  const folderName = folder.getName()
-  let results = []
-
-  const currentPermissions = this.GetAccessList(null, folder)
-  results = currentPermissions.map(p => ({
-    folder: folderName,
-    email: p.email,
-    role: p.role
-  }))
-  const query = `'${folderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
-  
-  try {
-    const children = Drive.Files.list({
-      q: query,
-      fields: "files(id, name)",
-      includeItemsFromAllDrives: true, 
-      supportsAllDrives: true 
-    })
-
-    if (children.files && children.files.length > 0) {
-      children.files.forEach(child => {
-        
-        const childFolder = DriveApp.getFolderById(child.id)
-        results = results.concat(this.GetHierarchyAccessList(childFolder))
-      })
-    }
-  } catch (e) {
-    
-    console.log("eroare scanare subfolder " + folderName + " " + e.message)
-  }
-
-  return results
-}
-
-
-}
-  
-
-
