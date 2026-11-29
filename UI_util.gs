@@ -241,3 +241,46 @@ function ui_History(offset) {
     url: sheet.getParent().getUrl()
   };
 }
+
+function ui_OpenFolder(value) {
+  const folder = FolderUtil.folder(value);
+  const people = FolderUtil.permissions(folder.id)
+    .filter(p => p.type === 'user' && p.emailAddress)
+    .sort((a, b) => a.emailAddress.localeCompare(b.emailAddress));
+  return {folder, people};
+}
+
+function ui_Inspect(folderId, email, permissionId) {
+  const folder = FolderUtil.folder(folderId);
+  return {folder, permission: personPermission_(folder.id, email, permissionId)};
+}
+
+function ui_PersonChildren(folderId, email, permissionId, token) {
+  const page = FolderUtil.children(folderId, token, true, 8);
+  for (const folder of page.files) {
+    try {
+      folder.permission = personPermission_(folder.id, email, permissionId);
+    } catch (error) {
+      folder.error = error.message;
+    }
+  }
+  return page;
+}
+
+function personPermission_(folderId, email, permissionId) {
+  email = String(email).trim().toLowerCase();
+  const matches = p => !p.deleted && p.type === 'user' &&
+    String(p.emailAddress || '').toLowerCase() === email;
+  if (permissionId) {
+    try {
+      const permission = Drive.Permissions.get(folderId, permissionId, {
+        supportsAllDrives: true,
+        fields: 'id,type,emailAddress,role,view,deleted,permissionDetails'
+      });
+      if (matches(permission)) return permission;
+    } catch (error) {
+      // Confirm absence by listing this folder. A failed read must surface.
+    }
+  }
+  return FolderUtil.permissions(folderId).find(matches) || null;
+}

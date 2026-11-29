@@ -40,7 +40,7 @@ class FolderUtil {
   static file(id) {
     return Drive.Files.get(this.id(id), {
       supportsAllDrives: true,
-      fields: 'id,name,mimeType,trashed,webViewLink,capabilities(canShare,canTrash)'
+      fields: 'id,name,mimeType,trashed,webViewLink,capabilities(canShare,canTrash,canListChildren)'
     });
   }
 
@@ -54,14 +54,14 @@ class FolderUtil {
     return file;
   }
 
-  static children(id, token, foldersOnly) {
+  static children(id, token, foldersOnly, pageSize = 100) {
     const q =
       "'" + this.id(id) + "' in parents and trashed = false" +
       (foldersOnly ? " and mimeType = '" + this.folderType + "'" : '');
 
     const args = {
       q: q,
-      pageSize: 100,
+      pageSize,
       fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType,webViewLink)',
       supportsAllDrives: true,
       includeItemsFromAllDrives: true
@@ -149,28 +149,21 @@ class FolderUtil {
       };
     }
 
-    if (permission && permission.role === role) {
-      return {
-        status: 'NIMIC',
-        before: before,
-        message: 'Rolul este deja setat.'
-      };
+    const details = permission ? permission.permissionDetails || [] : [];
+    const direct = details.find(d => d.inherited === false);
+    const metadataOnly = permission && permission.view === 'metadata';
+    const inherited = details.filter(d => d.inherited === true);
+    const rank = {reader: 1, commenter: 2, writer: 3};
+    if (permission && !metadataOnly && !direct && inherited.length &&
+        (role === 'REMOVE' || rank[role] <= rank[permission.role])) {
+      return {status: 'OMIS', before, message: 'Rolul este mostenit. Poti acorda un rol superior aici sau modifica permisiunea la sursa.'};
     }
-
-    const details =
-      permission && permission.permissionDetails || [];
-
-    if (
-      details.length &&
-      details.every(p => p.inherited === true)
-    ) {
-      return {
-        status: 'OMIS',
-        before: before,
-        message: 'Permisiune mostenita. Modifica sursa mostenirii.'
-      };
+    if (metadataOnly && role === 'REMOVE') {
+      return {status: 'NIMIC', before, message: 'Contul vede doar numele folderului prin aceasta permisiune.'};
     }
-
+    if (direct && direct.role === role && !metadataOnly) {
+      return {status: 'NIMIC', before, message: 'Rolul direct este deja setat.'};
+    }
     if (role === 'REMOVE') {
       Drive.Permissions.remove(id, permission.id, {
         supportsAllDrives: true
@@ -202,11 +195,11 @@ class FolderUtil {
       String(p.emailAddress || '').toLowerCase() === email
     );
 
-    const actual = after ? after.role : 'absent';
+    const actual = after ? (after.view === 'metadata' ? 'doar metadate' : after.role) : 'absent';
     const expected = role === 'REMOVE' ? 'absent' : role;
 
     return {
-      status: actual === expected ? 'OK' : 'VERIFICA',
+      status: (actual === expected || (role === 'REMOVE' && after && (after.permissionDetails || []).length && after.permissionDetails.every(d => d.inherited === true))) ? 'OK' : 'VERIFICA',
       before: before,
       message:
         'Permisiune individuala dupa operatie: ' + actual +
