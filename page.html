@@ -386,6 +386,9 @@
         <h2 id="personName"></h2>
         <nav aria-label="Cale folder" id="trail"></nav>
         <p id="access"></p>
+        <div id="originJumps"></div>
+        <p id="originNote" class="hint" hidden></p>
+        <button id="returnBase" class="secondary" hidden>Inapoi la folderul selectat</button>
         <div class="row"><select aria-label="Modificare de acces" id="newRole">
           <option value="reader">Cititor</option><option value="commenter">Comentator</option>
           <option value="writer">Editor</option><option value="REMOVE">Elimina permisiunea directa</option>
@@ -788,12 +791,33 @@
       status('Verific accesul pe ' + end.name + '…');
       const data = await rpc('ui_Inspect', end.id, person.email, person.id);
       current = data;
-      trail = path;
+      const origin = data.origin;
+      const ancestry = origin && origin.path;
+      // Keep the visited prefix if it extends above the permission source.
+      const join = ancestry ? path.findIndex(f => f.id === ancestry[0].id) : -1;
+      trail = ancestry ? [...(join < 0 ? [] : path.slice(0, join)), ...ancestry] : path;
+      const visiblePath = trail;
+
       if (data.permission) person.id = data.permission.id;
       $('inspector').hidden = false;
       $('personName').textContent = person.email;
       $('trail').replaceChildren();
-      path.forEach((f, i) => button($('trail'), f.name, () => inspect(path.slice(0, i + 1))));
+      visiblePath.forEach((f, i) => {
+        if (i) $('trail').append(' / ');
+        const source = ancestry && ancestry.find(n => n.id === f.id);
+        const labels = (source?.roles || []).map(r => roles[r] || r);
+        const label = f.name + (labels.length ? ' (sursa: ' + labels.join(', ') + ')' : '') +
+          (i === visiblePath.length - 1 ? ' (aici)' : '');
+        button($('trail'), label, () => inspect(visiblePath.slice(0, i + 1)));
+      });
+      $('originJumps').replaceChildren();
+      for (const f of origin?.jumps || []) {
+        button($('originJumps'), 'Deschide sursa: ' + f.name, () => inspect([f]));
+      }
+      $('originNote').hidden = !origin?.incomplete;
+      $('originNote').textContent = 'Drive nu a confirmat intreaga origine a permisiunii. Poti inspecta folderele vizibile.';
+      $('returnBase').hidden = end.id === base.id;
+      $('returnBase').onclick = () => run(() => inspect([base]));
       $('access').textContent = end.name + ' — ' + describe(data.permission);
       $('children').replaceChildren();
       childToken = '';
@@ -827,7 +851,7 @@
       if (!confirm(roles[role] + ' pentru ' + person.email + ' pe ' + path + '?')) return;
       const result = await rpc('ui_Mutate', {key: crypto.randomUUID(), action: 'ROLE',
         id: current.folder.id, path, email: person.email, role});
-      if (current.folder.id === base.id) showPeople(await rpc('ui_OpenFolder', base.id));
+      showPeople(await rpc('ui_OpenFolder', base.id));
       await inspect(trail);
       status(result.status + ' · ' + result.message);
     }

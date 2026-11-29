@@ -40,7 +40,7 @@ class FolderUtil {
   static file(id) {
     return Drive.Files.get(this.id(id), {
       supportsAllDrives: true,
-      fields: 'id,name,mimeType,trashed,webViewLink,capabilities(canShare,canTrash,canListChildren)'
+      fields: 'id,name,mimeType,parents,inheritedPermissionsDisabled,trashed,webViewLink,capabilities(canShare,canTrash,canListChildren)'
     });
   }
 

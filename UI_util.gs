@@ -252,7 +252,79 @@ function ui_OpenFolder(value) {
 
 function ui_Inspect(folderId, email, permissionId) {
   const folder = FolderUtil.folder(folderId);
-  return {folder, permission: personPermission_(folder.id, email, permissionId)};
+  const permission = personPermission_(folder.id, email, permissionId);
+  return {folder, permission, origin: permissionPath_(folder, permission, email)};
+
+}
+
+function permissionPath_(folder, permission, email) {
+  if (!permission) return null;
+  const details = permission.permissionDetails || [];
+  const inherited = details.filter(d => d.inherited === true);
+  if (!inherited.length && details.some(d => d.inherited === false)) return null;
+
+  const rolesAt = new Map();
+  const unresolved = new Set();
+  for (const d of inherited) {
+    const role = d.role || permission.role;
+    if (!d.inheritedFrom) {
+      unresolved.add(role);
+      continue;
+    }
+    const roles = rolesAt.get(d.inheritedFrom) || [];
+    if (!roles.includes(role)) roles.push(role);
+    rolesAt.set(d.inheritedFrom, roles);
+  }
+  if (!details.length) return {path: [{id: folder.id, name: folder.name}], incomplete: true, jumps: []};
+
+  const node = f => ({id: f.id, name: f.name, roles: rolesAt.get(f.id) || []});
+  const path = [node(folder)];
+  const seen = new Set([folder.id]);
+  const pending = new Set(rolesAt.keys());
+  let child = folder;
+  let incomplete = false;
+  while (pending.size || unresolved.size) {
+    const parentId = (child.parents || [])[0];
+    if (!parentId || seen.has(parentId)) break;
+    try {
+      const parent = FolderUtil.folder(parentId);
+      seen.add(parent.id);
+      if (unresolved.size && child.inheritedPermissionsDisabled) {
+        incomplete = true;
+        unresolved.clear();
+      }
+      if (unresolved.size) {
+        const p = personPermission_(parent.id, email, permission.id);
+        if (p && p.view !== 'metadata') {
+          const direct = (p.permissionDetails || []).filter(d => d.inherited === false);
+          const roles = rolesAt.get(parent.id) || [];
+          for (const d of direct) {
+            if (unresolved.delete(d.role) && !roles.includes(d.role)) roles.push(d.role);
+          }
+          if (roles.length) rolesAt.set(parent.id, roles);
+        }
+        if (!p || p.view === 'metadata') {
+          incomplete = incomplete || unresolved.size > 0;
+          unresolved.clear();
+        }
+      }
+      path.unshift(node(parent));
+      pending.delete(parent.id);
+      child = parent;
+    } catch (error) {
+      incomplete = true;
+      break;
+    }
+  }
+  const jumps = [];
+  for (const id of pending) {
+    try {
+      jumps.push(node(FolderUtil.folder(id)));
+    } catch (error) {
+      incomplete = true;
+    }
+  }
+  return {path, jumps, incomplete: incomplete || pending.size > 0 || unresolved.size > 0};
 }
 
 function ui_PersonChildren(folderId, email, permissionId, token) {
