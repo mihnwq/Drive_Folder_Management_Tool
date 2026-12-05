@@ -3,207 +3,187 @@ class FolderUtil {
     return 'application/vnd.google-apps.folder';
   }
 
-  static normalize(value) {
-    return String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
-      .replace(/\s+/g, ' ');
-  }
-
-  static matches(name, term) {
-    const a = this.normalize(name);
-    const b = this.normalize(term);
-
-    return !b ||
-      a.includes(b) ||
-      a.replace(/ /g, '').includes(b.replace(/ /g, ''));
+  static get permissionFields() {
+    return 'id,type,emailAddress,domain,role,view,deleted,expirationTime,permissionDetails';
   }
 
   static id(value) {
     const text = String(value || '').trim();
-    const match =
-      text.match(/\/folders\/([\w-]+)/) ||
+    const match = text.match(/\/folders\/([\w-]+)/) ||
       text.match(/[?&]id=([\w-]+)/);
-
     const id = match ? match[1] : text;
 
     if (!/^[\w-]+$/.test(id)) {
-      throw new Error('Introdu un ID sau un link valid de folder.');
+      throw new Error('Introdu un ID sau un link valid.');
     }
 
     return id;
   }
 
-  static file(id) {
-    return Drive.Files.get(this.id(id), {
+  static file(value) {
+    return Drive.Files.get(this.id(value), {
       supportsAllDrives: true,
-      fields: 'id,name,mimeType,parents,inheritedPermissionsDisabled,trashed,webViewLink,capabilities(canShare,canTrash,canListChildren)'
+      fields: 'id,name,mimeType,trashed,capabilities(canTrash)'
     });
   }
 
-  static folder(id) {
-    const file = this.file(id);
+  static folder(value) {
+    const file = this.file(value);
 
     if (file.trashed || file.mimeType !== this.folderType) {
-      throw new Error('ID-ul nu indica un folder activ.');
+      throw new Error('Linkul trebuie sa indice un folder activ.');
     }
 
     return file;
   }
 
-  static children(id, token, foldersOnly, pageSize = 100) {
-    const q =
-      "'" + this.id(id) + "' in parents and trashed = false" +
-      (foldersOnly ? " and mimeType = '" + this.folderType + "'" : '');
-
+  static children(id, token) {
     const args = {
-      q: q,
-      pageSize,
-      fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType,webViewLink)',
+      q: "'" + this.id(id) + "' in parents and trashed = false",
+      pageSize: 100,
+      fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType)',
       supportsAllDrives: true,
       includeItemsFromAllDrives: true
     };
 
-    if (token) {
-      args.pageToken = String(token);
-    }
+    if (token) args.pageToken = String(token);
 
     const data = Drive.Files.list(args);
 
-    if (data.incompleteSearch) {
-      throw new Error('Drive a returnat o cautare incompleta. Reincearca scanarea.');
-    }
-
     return {
       files: data.files || [],
-      next: data.nextPageToken || ''
+      next: data.nextPageToken || '',
+      incomplete: Boolean(data.incompleteSearch)
     };
   }
 
   static permissions(id) {
-    const result = [];
+    id = this.id(id);
+    const permissions = [];
     let token = '';
 
     do {
       const args = {
         supportsAllDrives: true,
         pageSize: 100,
-        fields: 'nextPageToken,permissions(id,type,emailAddress,domain,role,deleted,view,expirationTime,permissionDetails)'
+        fields: 'nextPageToken,permissions(' + this.permissionFields + ')'
       };
 
-      if (token) {
-        args.pageToken = token;
-      }
+      if (token) args.pageToken = token;
 
-      const data = Drive.Permissions.list(this.id(id), args);
-
-      result.push(
-        ...(data.permissions || []).filter(p => !p.deleted)
-      );
-
+      const data = Drive.Permissions.list(id, args);
+      permissions.push(...(data.permissions || []).filter(p => !p.deleted));
       token = data.nextPageToken || '';
     } while (token);
 
-    return result;
+    return permissions;
   }
 
-  static change(id, email, role) {
-    const file = this.file(id);
+  static permission(id, permissionId) {
+    return Drive.Permissions.get(id, permissionId, {
+      supportsAllDrives: true,
+      fields: this.permissionFields
+    });
+  }
 
-    if (file.trashed) {
-      throw new Error('Elementul este in cos.');
+  static source(permission) {
+    const details = permission.permissionDetails || [];
+
+    if (details.some(d => d.inherited === false)) {
+      return details.some(d => d.inherited === true)
+        ? 'DIRECT_SI_MOSTENIT'
+        : 'DIRECT';
     }
 
-    if (!file.capabilities || !file.capabilities.canShare) {
-      throw new Error('Nu poti modifica partajarea acestui element.');
+    return details.some(d => d.inherited === true)
+      ? 'MOSTENIT'
+      : 'NEPRECIZAT';
+  }
+
+  static change(id, permissionId, email, role) {
+    const permission = this.permission(id, permissionId);
+    const address = String(permission.emailAddress || '').toLowerCase();
+    const before = permission.role || '';
+
+    if (permission.deleted || permission.type !== 'user' || address !== email) {
+      return {
+        status: 'OMIS',
+        before,
+        message: 'Permisiunea curenta nu corespunde contului din scanare.',
+        permission: null
+      };
     }
-
-    const permissions = this.permissions(id);
-
-    const permission = permissions.find(p =>
-      p.type === 'user' &&
-      String(p.emailAddress || '').toLowerCase() === email
-    );
-
-    const before = permission ? permission.role : 'absent';
 
     if (
-      permission &&
-      ['owner', 'organizer', 'fileOrganizer'].includes(permission.role)
+      ['owner', 'organizer', 'fileOrganizer'].includes(before) ||
+      (permission.permissionDetails || []).some(d =>
+        ['owner', 'organizer', 'fileOrganizer'].includes(d.role)
+      )
     ) {
       return {
         status: 'OMIS',
-        before: before,
-        message: 'Owner si rolurile administrative sunt protejate.'
+        before,
+        message: 'Rol administrativ protejat.',
+        permission
       };
     }
 
-    if (role === 'REMOVE' && !permission) {
+    if (permission.view === 'metadata' || this.source(permission) === 'MOSTENIT') {
       return {
-        status: 'NIMIC',
-        before: before,
-        message: 'Nu exista o permisiune individuala pentru acest email.'
+        status: 'OMIS',
+        before,
+        message: 'Permisiune mostenita sau limitata la metadate.',
+        permission
       };
     }
 
-    const details = permission ? permission.permissionDetails || [] : [];
-    const direct = details.find(d => d.inherited === false);
-    const metadataOnly = permission && permission.view === 'metadata';
-    const inherited = details.filter(d => d.inherited === true);
-    const rank = {reader: 1, commenter: 2, writer: 3};
-    if (permission && !metadataOnly && !direct && inherited.length &&
-        (role === 'REMOVE' || rank[role] <= rank[permission.role])) {
-      return {status: 'OMIS', before, message: 'Rolul este mostenit. Poti acorda un rol superior aici sau modifica permisiunea la sursa.'};
-    }
-    if (metadataOnly && role === 'REMOVE') {
-      return {status: 'NIMIC', before, message: 'Contul vede doar numele folderului prin aceasta permisiune.'};
-    }
-    if (direct && direct.role === role && !metadataOnly) {
-      return {status: 'NIMIC', before, message: 'Rolul direct este deja setat.'};
-    }
     if (role === 'REMOVE') {
-      Drive.Permissions.remove(id, permission.id, {
-        supportsAllDrives: true
-      });
-    } else if (permission) {
-      Drive.Permissions.update(
-        { role: role },
-        id,
-        permission.id,
-        { supportsAllDrives: true }
-      );
-    } else {
-      Drive.Permissions.create(
-        {
-          type: 'user',
-          emailAddress: email,
-          role: role
-        },
-        id,
-        {
-          supportsAllDrives: true,
-          sendNotificationEmail: false
-        }
-      );
+      Drive.Permissions.remove(id, permissionId, { supportsAllDrives: true });
+
+      return {
+        status: 'OK',
+        before,
+        message: 'Drive a confirmat eliminarea permisiunii vizate.'
+      };
     }
 
-    const after = this.permissions(id).find(p =>
-      p.type === 'user' &&
-      String(p.emailAddress || '').toLowerCase() === email
+    const updated = Drive.Permissions.update(
+      { role },
+      id,
+      permissionId,
+      { supportsAllDrives: true, fields: this.permissionFields }
     );
 
-    const actual = after ? (after.view === 'metadata' ? 'doar metadate' : after.role) : 'absent';
-    const expected = role === 'REMOVE' ? 'absent' : role;
-
     return {
-      status: (actual === expected || (role === 'REMOVE' && after && (after.permissionDetails || []).length && after.permissionDetails.every(d => d.inherited === true))) ? 'OK' : 'VERIFICA',
-      before: before,
-      message:
-        'Permisiune individuala dupa operatie: ' + actual +
-        '. Accesul prin grup, domeniu sau link poate ramane.'
+      status: 'OK',
+      before,
+      message: 'Drive a confirmat actualizarea permisiunii.',
+      permission: Object.assign({}, permission, updated)
     };
+  }
+
+  static trash(id, term) {
+    const file = this.file(id);
+
+    if (file.mimeType === this.folderType || !file.name.includes(term)) {
+      throw new Error('Fisierul nu mai corespunde cautarii.');
+    }
+
+    if (file.trashed) {
+      return { status: 'NIMIC', before: 'in cos', message: 'Fisierul este deja in cos.' };
+    }
+
+    if (!file.capabilities || !file.capabilities.canTrash) {
+      throw new Error('Nu poti muta acest fisier in cos.');
+    }
+
+    Drive.Files.update(
+      { trashed: true },
+      id,
+      null,
+      { supportsAllDrives: true, fields: 'id,trashed' }
+    );
+
+    return { status: 'OK', before: 'activ', message: 'Fisier mutat in cos.' };
   }
 }

@@ -2,27 +2,20 @@ function ui_Root(value) {
   return FolderUtil.folder(value);
 }
 
-function ui_Children(id, token, foldersOnly) {
-  return FolderUtil.children(id, token, Boolean(foldersOnly));
+function ui_Children(id, token) {
+  return FolderUtil.children(id, token);
 }
 
 function ui_Permissions(ids) {
-  if (!Array.isArray(ids) || ids.length > 8) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 8) {
     throw new Error('Lot invalid.');
   }
 
   return ids.map(id => {
     try {
-      return {
-        id: id,
-        permissions: FolderUtil.permissions(id)
-      };
-    } catch (e) {
-      return {
-        id: id,
-        permissions: [],
-        error: e.message
-      };
+      return { id, permissions: FolderUtil.permissions(id) };
+    } catch (error) {
+      return { id, error: error.message };
     }
   });
 }
@@ -31,71 +24,66 @@ function historySheet_(create) {
   const props = PropertiesService.getUserProperties();
   const id = props.getProperty('DRIVE_MANAGER_HISTORY');
 
-  if (id) {
-    return SpreadsheetApp.openById(id).getSheets()[0];
-  }
-
-  if (!create) {
-    return null;
-  }
+  if (id) return SpreadsheetApp.openById(id).getSheets()[0];
+  if (!create) return null;
 
   const book = SpreadsheetApp.create('Drive Manager - Istoric');
   const sheet = book.getSheets()[0];
 
   sheet.setName('Operatii');
-
   sheet.appendRow([
-    'Cheie',
-    'Data',
-    'Autor',
-    'Actiune',
-    'Cale',
-    'Email',
-    'Anterior',
-    'Solicitat',
-    'Status',
-    'Detalii',
-    'Element ID'
+    'Cheie', 'Data', 'Autor', 'Actiune', 'Cale', 'Email',
+    'Anterior', 'Solicitat', 'Status', 'Detalii', 'Element ID'
   ]);
-
   sheet.setFrozenRows(1);
-
   props.setProperty('DRIVE_MANAGER_HISTORY', book.getId());
 
   return sheet;
 }
 
 function safeCell_(value) {
-  const text = String(value == null ? '' : value);
-
-  return /^[=+@-]/.test(text) ? "'" + text : text;
+  const text = String(value == null ? '' : value).slice(0, 10000);
+  return /^[\s]*[=+@-]/.test(text) ? "'" + text : text;
 }
 
-function ui_Mutate(request) {
-  if (
-    !request ||
-    !/^[\w-]{16,100}$/.test(request.key || '')
-  ) {
-    throw new Error('Cheie operatie invalida.');
+function ui_MutateMany(requests) {
+  if (!Array.isArray(requests) || !requests.length || requests.length > 8) {
+    throw new Error('Lot invalid.');
   }
 
-  const id = FolderUtil.id(request.id);
-  const action = request.action;
-  const email = String(request.email || '').trim().toLowerCase();
-  const role = String(request.role || '');
+  const operations = requests.map(request => {
+    if (!request || !/^[\w-]{16,100}$/.test(request.key || '')) {
+      throw new Error('Cheie de operatie invalida.');
+    }
 
-  if (!['ROLE', 'TRASH'].includes(action)) {
-    throw new Error('Actiune invalida.');
-  }
+    const id = FolderUtil.id(request.id);
+    const action = request.action;
+    const role = String(request.role || '');
+    const email = String(request.email || '').trim().toLowerCase();
+    const permissionId = String(request.permissionId || '');
+    const term = String(request.term || '').trim();
 
-  if (
-    action === 'ROLE' &&
-    (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !['reader', 'commenter', 'writer', 'REMOVE'].includes(role)
-    )
-  ) {
-    throw new Error('Email sau rol invalid.');
+    if (action === 'ROLE') {
+      if (
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !permissionId ||
+        !['reader', 'commenter', 'writer', 'REMOVE'].includes(role)
+      ) {
+        throw new Error('Permisiune, email sau rol invalid.');
+      }
+    } else if (action !== 'TRASH' || !term) {
+      throw new Error('Actiune sau text de cautare invalid.');
+    }
+
+    return {
+      id, action, role, email, permissionId, term,
+      key: request.key,
+      path: String(request.path || id)
+    };
+  });
+
+  if (new Set(operations.map(r => r.key)).size !== operations.length) {
+    throw new Error('Chei duplicate in lot.');
   }
 
   const lock = LockService.getUserLock();
@@ -103,256 +91,90 @@ function ui_Mutate(request) {
 
   try {
     const sheet = historySheet_(true);
+    const lastRow = sheet.getLastRow();
+    const actor = Session.getEffectiveUser().getEmail();
+    const results = new Array(operations.length);
+    const pending = [];
 
-    const found = sheet
-      .getRange(1, 1, sheet.getLastRow(), 1)
-      .createTextFinder(request.key)
-      .matchEntireCell(true)
-      .findNext();
+    operations.forEach((op, index) => {
+      const found = sheet.getRange(1, 1, lastRow, 1)
+        .createTextFinder(op.key)
+        .matchCase(true)
+        .matchEntireCell(true)
+        .findNext();
 
-    if (found) {
-      const row = sheet
-        .getRange(found.getRow(), 1, 1, 11)
-        .getDisplayValues()[0];
-
-      return {
-        status: row[8],
-        message:
-          row[9] ||
-          'Operatie deja inregistrata. Verifica starea in Drive.'
-      };
-    }
-
-    const file = FolderUtil.file(id);
-
-    const row = [
-      request.key,
-      new Date().toISOString(),
-      Session.getEffectiveUser().getEmail(),
-      action,
-      String(request.path || file.name).slice(0, 10000),
-      email,
-      '',
-      role,
-      'IN_CURS',
-      'Rezultatul nu este inca confirmat.',
-      id
-    ];
-
-    sheet.appendRow(row.map(safeCell_));
-
-    const index = sheet.getLastRow();
-
-    SpreadsheetApp.flush();
-
-    let result;
-
-    try {
-      if (action === 'ROLE') {
-        result = FolderUtil.change(id, email, role);
+      if (found) {
+        const row = sheet.getRange(found.getRow(), 9, 1, 2).getDisplayValues()[0];
+        results[index] = {
+          status: row[0],
+          message: row[1],
+          replay: true
+        };
       } else {
-        const term = String(request.term || '').trim();
-
-        if (
-          !term ||
-          file.mimeType === FolderUtil.folderType ||
-          !file.name.includes(term)
-        ) {
-          throw new Error('Fisierul nu corespunde termenului de stergere.');
-        }
-
-        if (file.trashed) {
-          result = {
-            status: 'NIMIC',
-            before: 'in cos',
-            message: 'Fisierul este deja in cos.'
-          };
-        } else {
-          if (!file.capabilities || !file.capabilities.canTrash) {
-            throw new Error('Nu poti muta acest fisier in cos.');
-          }
-
-          Drive.Files.update(
-            { trashed: true },
-            id,
-            { supportsAllDrives: true }
-          );
-
-          result = {
-            status: 'OK',
-            before: 'activ',
-            message: 'Fisier mutat in cos.'
-          };
-        }
+        pending.push({ op, index });
       }
-    } catch (e) {
-      result = {
-        status: 'EROARE',
-        before: '',
-        message:
-          e.message +
-          ' Verifica starea in Drive inainte de a reincerca.'
-      };
+    });
+
+    if (!pending.length) return results;
+
+    const first = lastRow + 1;
+    const neededRows = first + pending.length - 1 - sheet.getMaxRows();
+
+    if (neededRows > 0) {
+      sheet.insertRowsAfter(sheet.getMaxRows(), neededRows);
     }
 
-    sheet.getRange(index, 7, 1, 4).setValues([
-      [
-        result.before || '',
-        role,
-        result.status,
-        result.message
-      ].map(safeCell_)
-    ]);
-
+    sheet.getRange(first, 1, pending.length, 11).setValues(
+      pending.map(({ op }) => [
+        op.key, new Date().toISOString(), actor, op.action, op.path,
+        op.email, '', op.role, 'IN_CURS', 'Rezultat neconfirmat.', op.id
+      ].map(safeCell_))
+    );
     SpreadsheetApp.flush();
 
-    return result;
+    for (const [position, entry] of pending.entries()) {
+      const { op, index } = entry;
+      let result;
+
+      try {
+        result = op.action === 'ROLE'
+          ? FolderUtil.change(op.id, op.permissionId, op.email, op.role)
+          : FolderUtil.trash(op.id, op.term);
+      } catch (error) {
+        result = {
+          status: 'EROARE',
+          message: error.message || String(error)
+        };
+      }
+
+      sheet.getRange(first + position, 7, 1, 4).setValues([[
+        result.before || '', op.role, result.status, result.message
+      ].map(safeCell_)]);
+      results[index] = result;
+    }
+
+    SpreadsheetApp.flush();
+    return results;
   } finally {
     lock.releaseLock();
   }
 }
 
-function ui_History(offset) {
+function ui_History(before) {
   const sheet = historySheet_(false);
 
-  if (!sheet) {
-    return {
-      rows: [],
-      next: null,
-      url: ''
-    };
-  }
+  if (!sheet) return { rows: [], next: null, url: '' };
 
-  offset = Math.max(0, Math.floor(Number(offset) || 0));
-
-  const end = sheet.getLastRow() - offset;
+  const last = sheet.getLastRow();
+  const end = before == null
+    ? last
+    : Math.min(last, Math.max(1, Math.floor(Number(before) || 1)));
   const count = Math.min(100, Math.max(0, end - 1));
-
-  const rows = count
-    ? sheet
-        .getRange(end - count + 1, 1, count, 11)
-        .getDisplayValues()
-        .reverse()
-    : [];
+  const start = end - count + 1;
 
   return {
-    rows: rows,
-    next: end - count > 1 ? offset + count : null,
+    rows: count ? sheet.getRange(start, 1, count, 11).getDisplayValues().reverse() : [],
+    next: start > 2 ? start - 1 : null,
     url: sheet.getParent().getUrl()
   };
-}
-
-function ui_OpenFolder(value) {
-  const folder = FolderUtil.folder(value);
-  const people = FolderUtil.permissions(folder.id)
-    .filter(p => p.type === 'user' && p.emailAddress)
-    .sort((a, b) => a.emailAddress.localeCompare(b.emailAddress));
-  return {folder, people};
-}
-
-function ui_Inspect(folderId, email, permissionId) {
-  const folder = FolderUtil.folder(folderId);
-  const permission = personPermission_(folder.id, email, permissionId);
-  return {folder, permission, origin: permissionPath_(folder, permission, email)};
-
-}
-
-function permissionPath_(folder, permission, email) {
-  if (!permission) return null;
-  const details = permission.permissionDetails || [];
-  const inherited = details.filter(d => d.inherited === true);
-  if (!inherited.length && details.some(d => d.inherited === false)) return null;
-
-  const rolesAt = new Map();
-  const unresolved = new Set();
-  for (const d of inherited) {
-    const role = d.role || permission.role;
-    if (!d.inheritedFrom) {
-      unresolved.add(role);
-      continue;
-    }
-    const roles = rolesAt.get(d.inheritedFrom) || [];
-    if (!roles.includes(role)) roles.push(role);
-    rolesAt.set(d.inheritedFrom, roles);
-  }
-  if (!details.length) return {path: [{id: folder.id, name: folder.name}], incomplete: true, jumps: []};
-
-  const node = f => ({id: f.id, name: f.name, roles: rolesAt.get(f.id) || []});
-  const path = [node(folder)];
-  const seen = new Set([folder.id]);
-  const pending = new Set(rolesAt.keys());
-  let child = folder;
-  let incomplete = false;
-  while (pending.size || unresolved.size) {
-    const parentId = (child.parents || [])[0];
-    if (!parentId || seen.has(parentId)) break;
-    try {
-      const parent = FolderUtil.folder(parentId);
-      seen.add(parent.id);
-      if (unresolved.size && child.inheritedPermissionsDisabled) {
-        incomplete = true;
-        unresolved.clear();
-      }
-      if (unresolved.size) {
-        const p = personPermission_(parent.id, email, permission.id);
-        if (p && p.view !== 'metadata') {
-          const direct = (p.permissionDetails || []).filter(d => d.inherited === false);
-          const roles = rolesAt.get(parent.id) || [];
-          for (const d of direct) {
-            if (unresolved.delete(d.role) && !roles.includes(d.role)) roles.push(d.role);
-          }
-          if (roles.length) rolesAt.set(parent.id, roles);
-        }
-        if (!p || p.view === 'metadata') {
-          incomplete = incomplete || unresolved.size > 0;
-          unresolved.clear();
-        }
-      }
-      path.unshift(node(parent));
-      pending.delete(parent.id);
-      child = parent;
-    } catch (error) {
-      incomplete = true;
-      break;
-    }
-  }
-  const jumps = [];
-  for (const id of pending) {
-    try {
-      jumps.push(node(FolderUtil.folder(id)));
-    } catch (error) {
-      incomplete = true;
-    }
-  }
-  return {path, jumps, incomplete: incomplete || pending.size > 0 || unresolved.size > 0};
-}
-
-function ui_PersonChildren(folderId, email, permissionId, token) {
-  const page = FolderUtil.children(folderId, token, true, 8);
-  for (const folder of page.files) {
-    try {
-      folder.permission = personPermission_(folder.id, email, permissionId);
-    } catch (error) {
-      folder.error = error.message;
-    }
-  }
-  return page;
-}
-
-function personPermission_(folderId, email, permissionId) {
-  email = String(email).trim().toLowerCase();
-  const matches = p => !p.deleted && p.type === 'user' &&
-    String(p.emailAddress || '').toLowerCase() === email;
-  if (permissionId) {
-    try {
-      const permission = Drive.Permissions.get(folderId, permissionId, {
-        supportsAllDrives: true,
-        fields: 'id,type,emailAddress,role,view,deleted,permissionDetails'
-      });
-      if (matches(permission)) return permission;
-    } catch (error) {
-      // Confirm absence by listing this folder. A failed read must surface.
-    }
-  }
-  return FolderUtil.permissions(folderId).find(matches) || null;
 }

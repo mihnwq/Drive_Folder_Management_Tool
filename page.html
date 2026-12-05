@@ -1,583 +1,115 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ro">
 <head>
+  <meta charset="utf-8">
   <base target="_top">
-  <meta charset="UTF-8">
-
   <style>
-    :root {
-      --bg: #f3f5fa;
-      --ink: #17243b;
-      --muted: #66758b;
-      --line: #dde4ef;
-      --blue: #315ce8;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font: 14px system-ui, sans-serif;
-    }
-
-    main {
-      max-width: 1250px;
-      margin: auto;
-      padding: 32px 22px;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 28px;
-    }
-
-    h2 {
-      font-size: 17px;
-      margin: 0 0 16px;
-    }
-
-    p {
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    .tag,
-    .badge {
-      background: #eaf0ff;
-      color: #3153bc;
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 12px;
-    }
-
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-
-    .tabs button {
-      background: white;
-      color: var(--muted);
-    }
-
-    .tabs button.active {
-      background: var(--ink);
-      color: white;
-    }
-
-    .card {
-      background: white;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 22px;
-      margin-bottom: 18px;
-      box-shadow: 0 4px 20px #17243b05;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-
-    .row {
-      display: flex;
-      gap: 10px;
-      align-items: end;
-      flex-wrap: wrap;
-    }
-
-    .grow {
-      flex: 1;
-      min-width: 160px;
-    }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 650;
-      margin-bottom: 7px;
-      color: var(--muted);
-    }
-
-    input,
-    select,
-    textarea {
-      width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      padding: 11px;
-      background: #fff;
-      color: var(--ink);
-      font: inherit;
-    }
-
-    textarea {
-      resize: vertical;
-      min-height: 90px;
-    }
-
-    input:focus,
-    select:focus,
-    textarea:focus {
-      outline: 2px solid #bdd0ff;
-      border-color: var(--blue);
-    }
-
-    button {
-      border: 0;
-      border-radius: 9px;
-      background: var(--blue);
-      color: white;
-      font: 600 13px system-ui;
-      padding: 12px 17px;
-      cursor: pointer;
-    }
-
-    button.secondary {
-      background: #edf1f8;
-      color: var(--ink);
-    }
-
-    button.danger {
-      background: #b4344c;
-    }
-
-    button:disabled {
-      opacity: .45;
-      cursor: not-allowed;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .hint {
-      font-size: 12px;
-    }
-
-    .people {
-      max-height: 230px;
-      overflow: auto;
-      margin: 12px 0;
-    }
-
-    .person {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      padding: 9px;
-      border-bottom: 1px solid var(--line);
-      font-weight: 400;
-      color: var(--ink);
-      margin: 0;
-    }
-
-    .person input,
-    .inline input {
-      width: auto;
-    }
-
-    .inline {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin: 12px 0;
-    }
-
-    .status {
-      position: sticky;
-      bottom: 12px;
-      background: #17243b;
-      color: white;
-      border-radius: 12px;
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 15px;
-      box-shadow: 0 6px 25px #17243b25;
-      z-index: 3;
-    }
-
-    .status button {
-      background: #526580;
-    }
-
-    .tablewrap {
-      overflow: auto;
-      max-height: 610px;
-    }
-
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 12px;
-    }
-
-    th {
-      text-align: left;
-      background: #f6f8fc;
-      color: var(--muted);
-      position: sticky;
-      top: 0;
-    }
-
-    th,
-    td {
-      padding: 12px;
-      border-bottom: 1px solid var(--line);
-      vertical-align: top;
-    }
-
-    td:first-child {
-      min-width: 230px;
-      overflow-wrap: anywhere;
-    }
-
-    td {
-      overflow-wrap: anywhere;
-    }
-
-    a {
-      color: var(--blue);
-      text-decoration: none;
-    }
-
-    a:hover {
-      text-decoration: underline;
-    }
-
-    .toolbar {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
-    }
-
-    .toolbar > * {
-      flex: 1;
-      min-width: 140px;
-    }
-
-    .foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 14px;
-      gap: 10px;
-    }
-
-    .error {
-      color: #b4344c;
-    }
-
-    .note {
-      background: #fff7e8;
-      padding: 12px;
-      border-radius: 9px;
-      color: #77551e;
-      font-size: 12px;
-      line-height: 1.6;
-      margin-bottom: 14px;
-    }
-
-    #stats {
-      color: var(--muted);
-      font-size: 12px;
-      margin: 12px 0;
-    }
-
-    details {
-      margin-top: 18px;
-    }
-
-    summary {
-      cursor: pointer;
-      color: #a33449;
-      font-weight: 650;
-    }
-
-    progress {
-      width: 100%;
-      height: 6px;
-      margin: 10px 0;
-      accent-color: var(--blue);
-    }
-
-    @media (max-width: 760px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
-      main {
-        padding: 20px 12px;
-      }
-
-      .card {
-        padding: 16px;
-      }
-
-      header .tag {
-        display: none;
-      }
-
-      .tabs button {
-        flex: 1;
-        padding: 11px 8px;
-      }
-
-      h1 {
-        font-size: 24px;
-      }
-    }
-    [hidden] {display:none !important}
-    #children button, #people button, #trail button {margin: 3px}
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #f3f5f8; color: #172033; font: 15px system-ui, sans-serif; }
+    main { max-width: 1150px; margin: auto; padding: 24px; }
+    h1 { margin: 0 0 18px; }
+    h2 { margin: 0 0 12px; font-size: 19px; }
+    section { background: white; border: 1px solid #d9e0eb; border-radius: 12px; margin: 14px 0; padding: 16px; }
+    .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+    .grow { flex: 1 1 240px; }
+    input, select, button { font: inherit; }
+    input[type=text], select { border: 1px solid #aeb9ca; border-radius: 7px; padding: 8px; max-width: 100%; }
+    button { border: 1px solid #bbc6d7; border-radius: 7px; padding: 8px 12px; cursor: pointer; background: white; color: inherit; }
+    button.primary { background: #204fbf; border-color: #204fbf; color: white; }
+    button.danger { color: #9c2020; border-color: #d7a7a7; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { min-height: 24px; }
+    #progress { width: 100%; }
+    .table { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 9px; text-align: left; vertical-align: top; border-bottom: 1px solid #e3e8ef; overflow-wrap: anywhere; }
+    small, .muted { color: #4b5a70; }
+    ul { padding-left: 22px; }
+    a { color: #204fbf; }
   </style>
 </head>
-
 <body>
   <main>
-    <header>
-      <div>
-        <h1>Drive Manager</h1>
-        <p>Foldere, permisiuni si istoric intr-un singur loc.</p>
+    <h1>Drive Manager</h1>
+
+    <section>
+      <h2>Scanare</h2>
+      <div class="line">
+        <input id="root" class="grow" type="text" placeholder="Link sau ID de folder" aria-label="Link sau ID de folder">
+        <button id="scan" class="primary">Scaneaza</button>
+        <button id="stop" hidden>Opreste</button>
       </div>
-
-      <span class="tag">Google Drive workspace</span>
-    </header>
-
-    <nav class="tabs">
-      <button class="active" data-tab="manage">Gestionare</button>
-      <button data-tab="audit">Verificare acces</button>
-      <button data-tab="history">Istoric</button>
-    </nav>
-
-    <section id="manage">
-      <div class="card">
-        <h2>Alege folderul</h2>
-        <label for="root">ID sau link de folder Google Drive</label>
-        <div class="row"><input class="grow" id="root"><button id="load">Deschide folderul</button></div>
-        <div id="folderPicker" hidden>
-          <button class="secondary" id="browse">Alege un subfolder direct</button>
-          <select aria-label="Folder de gestionat" id="folder"></select>
-        </div>
-      </div>
-      <div class="card" id="selection" hidden>
-        <h2 id="folderName"></h2>
-        <p class="hint">Selecteaza un e-mail pentru a inspecta permisiunea individuala. Lista include conturile afisate de Drive. Membrii grupurilor nu sunt enumerati.</p>
-        <div id="people"></div>
-        <label for="manual">Sau inspecteaza o alta adresa (inclusiv pentru a acorda acces)</label>
-        <div class="row"><input type="email" class="grow" id="manual"><button id="inspectEmail">Inspecteaza</button></div>
-      </div>
-      <div class="card" id="inspector" hidden>
-        <h2 id="personName"></h2>
-        <nav aria-label="Cale folder" id="trail"></nav>
-        <p id="access"></p>
-        <div id="originJumps"></div>
-        <p id="originNote" class="hint" hidden></p>
-        <button id="returnBase" class="secondary" hidden>Inapoi la folderul selectat</button>
-        <div class="row"><select aria-label="Modificare de acces" id="newRole">
-          <option value="reader">Cititor</option><option value="commenter">Comentator</option>
-          <option value="writer">Editor</option><option value="REMOVE">Elimina permisiunea directa</option>
-        </select><button id="update">Aplica pe acest folder</button></div>
-        <p class="hint">Drive poate transmite rolul catre descendenti. Accesul prin grup, domeniu sau link poate ramane activ.</p>
-        <button id="expand" class="secondary">Arata subfolderele</button>
-        <div id="children"></div>
-      </div>
-      <div class="card">
-        <details>
-          <summary>Mutare fisiere in cos</summary>
-
-          <p class="hint">
-            Previzualizarea cauta fisiere in folderul ales,
-            pe toate nivelurile. Potrivire literala, sensibila la
-            litere mari/mici. Folderele raman.
-          </p>
-
-          <div class="row">
-            <input
-              class="grow"
-              id="deleteTerm"
-              placeholder="Text continut in numele fisierului"
-            >
-
-            <button id="trash" class="danger">
-              Previzualizeaza stergerea
-            </button>
-          </div>
-        </details>
-      </div>
+      <label><input id="deep" type="checkbox" checked> Scaneaza toate subfolderele si fisierele</label>
+      <p id="status" role="status" aria-live="polite"></p>
+      <progress id="progress" hidden></progress>
+      <details id="issues" hidden>
+        <summary id="issueSummary"></summary>
+        <ul id="issueList"></ul>
+      </details>
     </section>
 
-    <section id="audit" class="hidden">
-      <div class="card">
-        <h2>Verifica accesul unei persoane</h2>
-
-        <div class="grid">
-          <div>
-            <label for="auditRoot">Root folder ID sau link</label>
-
-            <input
-              id="auditRoot"
-              placeholder="Folderul de la cel mai inalt nivel"
-            >
-          </div>
-
-          <div>
-            <label for="auditEmail">Emailul persoanei</label>
-
-            <input
-              id="auditEmail"
-              type="email"
-              placeholder="nume@example.com"
-            >
-          </div>
-        </div>
-
-        <p class="hint">
-          Scaneaza root-ul si toate elementele vizibile contului
-          care ruleaza aplicatia. Rezultatele nu includ elementele
-          pe care acel cont nu le poate lista.
-        </p>
-
-        <div class="note">
-          Permisiunile asociate exact emailului sunt afisate separat
-          de accesul prin link. Apartenenta la grupuri si eligibilitatea
-          pentru accesul de domeniu nu pot fi confirmate doar din email.
-          Rezultatele posibile sunt marcate explicit.
-          Permisiunile doar pentru metadate nu inseamna acces la continut.
-        </div>
-
-        <button id="auditStart">Verifica toate nivelurile</button>
+    <section id="results" hidden>
+      <h2>Permisiuni descoperite</h2>
+      <div id="stats" class="muted"></div>
+      <div class="line">
+        <input id="filter" class="grow" type="text" placeholder="Filtreaza dupa email, folder sau fisier" aria-label="Filtreaza rezultatele">
+        <select id="person" aria-label="Filtreaza dupa cont"></select>
       </div>
-    </section>
-
-    <section id="results" class="card">
-      <h2 id="resultsTitle">Rezultatele scanarii</h2>
-
-      <div class="toolbar">
-        <input
-          id="textFilter"
-          placeholder="Filtreaza cale, nume sau email"
-        >
-
-        <select id="roleFilter">
-          <option value="">Toate permisiunile</option>
-          <option value="owner">Owner</option>
-          <option value="organizer">Manager</option>
-          <option value="fileOrganizer">Content manager</option>
-          <option value="writer">Editor</option>
-          <option value="commenter">Commenter</option>
-          <option value="reader">Viewer</option>
-          <option value="ERROR">Erori</option>
-        </select>
-
-        <select id="sort">
-          <option value="path">Sorteaza dupa cale</option>
-          <option value="role">Sorteaza dupa permisiune</option>
-        </select>
+      <div class="line">
+        <button id="selectPerson">Adauga contul la selectie</button>
+        <button id="clearSelection">Goleste selectia</button>
+        <button id="remove" class="danger">Elimina accesul selectat</button>
       </div>
-
-      <label class="inline" id="possibleLabel">
-        <input id="possible" type="checkbox">
-        Include acces posibil prin grup / domeniu
-      </label>
-
-      <div id="stats"></div>
-
-      <div class="tablewrap">
+      <div id="selection" class="muted"></div>
+      <div class="table">
         <table>
           <thead>
-            <tr>
-              <th>Element / cale</th>
-              <th>Email / beneficiar</th>
-              <th>Permisiune</th>
-              <th>Sursa / detalii</th>
-            </tr>
+            <tr><th>Element</th><th>Cont / tip</th><th>Rol</th><th>Origine</th><th>Actiune</th></tr>
           </thead>
-
           <tbody id="rows"></tbody>
         </table>
       </div>
-
-      <div class="foot">
-        <button id="prev" class="secondary">Inapoi</button>
-        <span id="pageLabel"></span>
-        <button id="next" class="secondary">Inainte</button>
+      <div class="line">
+        <button id="prev">Inapoi</button>
+        <span id="page"></span>
+        <button id="next">Inainte</button>
       </div>
     </section>
 
-    <section id="history" class="card hidden">
-      <div class="row">
-        <h2 class="grow">Istoricul operatiilor</h2>
-        <button id="refreshHistory" class="secondary">Reincarca</button>
+    <section>
+      <h2>Muta fisiere in cos</h2>
+      <div class="line">
+        <input id="trashTerm" class="grow" type="text" placeholder="Text exact din numele fisierului" aria-label="Text din numele fisierului">
+        <button id="trash" class="danger">Cauta si muta in cos</button>
       </div>
+    </section>
 
-      <p class="hint">
-        Istoric persistent in Google Sheets, creat automat la prima
-        operatie. IN_CURS inseamna ca rezultatul nu a fost confirmat;
-        verifica Drive inainte de repetare.
-        Operatiile anterioare instalarii acestei versiuni nu sunt recuperate.
-      </p>
-
-      <a id="historyLink" target="_blank" rel="noopener">
-        Deschide istoricul complet
-      </a>
-
-      <div class="tablewrap">
+    <section>
+      <h2>Istoric</h2>
+      <div class="line">
+        <button id="history">Incarca istoricul</button>
+        <button id="moreHistory" hidden>Mai multe</button>
+        <a id="historyLink" target="_blank" rel="noopener" hidden>Deschide tabelul</a>
+      </div>
+      <div class="table">
         <table>
           <thead>
-            <tr>
-              <th>Data / element</th>
-              <th>Persoana</th>
-              <th>Schimbare</th>
-              <th>Rezultat</th>
-            </tr>
+            <tr><th>Data / autor</th><th>Element</th><th>Email</th><th>Operatie</th><th>Rezultat</th></tr>
           </thead>
-
           <tbody id="historyRows"></tbody>
         </table>
       </div>
-
-      <button id="moreHistory" class="secondary">Mai multe</button>
     </section>
-
-    <progress id="progress" value="0" max="1"></progress>
-
-    <div class="status">
-      <span id="status" role="status" aria-live="polite">
-        Pregatit.
-      </span>
-
-      <button id="stop" class="hidden">Opreste</button>
-    </div>
   </main>
 
   <script>
     const $ = id => document.getElementById(id);
-
-    const state = {
-      tab: 'manage',
-      busy: false,
-      stop: false,
-      root: null,
-      audit: null,
-      page: 0,
-      historyNext: null
-    };
+    const folderType = 'application/vnd.google-apps.folder';
+    const pageSize = 100;
+    const batchSize = 8;
+    const scanWorkers = 3;
+    const protectedRoles = ['owner', 'organizer', 'fileOrganizer'];
 
     const roles = {
       owner: 'Owner',
@@ -585,848 +117,543 @@
       fileOrganizer: 'Content Manager',
       writer: 'Editor',
       commenter: 'Commenter',
-      reader: 'Viewer',
-      REMOVE: 'Elimina',
-      ERROR: 'Eroare',
-      NONE: 'Fara permisiuni returnate'
+      reader: 'Viewer'
     };
 
-    const folderType = 'application/vnd.google-apps.folder';
+    const sources = {
+      DIRECT: 'Directa',
+      DIRECT_SI_MOSTENIT: 'Directa si mostenita',
+      MOSTENIT: 'Mostenita',
+      NEPRECIZAT: 'Origine neprecizata de Drive'
+    };
 
-    const esc = value =>
-      String(value == null ? '' : value).replace(
-        /[&<>"']/g,
-        c => ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;'
-        }[c])
-      );
-
-    const norm = value =>
-      String(value || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
-        .trim()
-        .replace(/\s+/g, ' ');
-
-    const matches = (a, b) =>
-      norm(a).includes(norm(b)) ||
-      norm(a).replace(/ /g, '').includes(
-        norm(b).replace(/ /g, '')
-      );
-
-    const validEmail = value =>
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    const state = {
+      busy: false,
+      stop: false,
+      scan: null,
+      page: 0,
+      historyNext: null,
+      selected: new Set()
+    };
 
     function rpc(name, ...args) {
-      return new Promise((resolve, reject) =>
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)[name](...args)
-      );
+      return new Promise((resolve, reject) => {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args);
+      });
     }
 
-    function status(text) {
-      $('status').textContent = text;
+    function status(message) {
+      $('status').textContent = message;
+    }
+
+    function message(error) {
+      return error && error.message ? error.message : String(error);
     }
 
     function checkStop() {
-      if (state.stop) {
-        throw new Error(
-          'Operatie oprita. Rezultatele deja obtinute raman; ' +
-          'modificarile deja facute nu sunt anulate.'
-        );
-      }
+      if (state.stop) throw new Error('Operatie oprita.');
     }
 
-    async function run(task) {
-      if (state.busy) {
-        return;
-      }
-
+    async function run(task, stoppable = false) {
+      if (state.busy) return;
       state.busy = true;
       state.stop = false;
-
-      document
-        .querySelectorAll('button,input,select,textarea')
-        .forEach(e => e.disabled = true);
-
-      $('stop').disabled = false;
-      $('stop').classList.remove('hidden');
+      setControls();
+      $('stop').hidden = !stoppable;
 
       try {
         await task();
-      } catch (e) {
-        status(e.message || String(e));
+      } catch (error) {
+        status(message(error));
       } finally {
         state.busy = false;
-
-        document
-          .querySelectorAll('button,input,select,textarea')
-          .forEach(e => e.disabled = false);
-
-        $('stop').classList.add('hidden');
-
+        $('stop').hidden = true;
+        $('progress').hidden = true;
         render();
       }
     }
 
-    function setTab(tab) {
-      state.tab = tab;
-      state.page = 0;
-
-      ['manage', 'audit', 'history'].forEach(id =>
-        $(id).classList.toggle('hidden', id !== tab)
-      );
-
-      document.querySelectorAll('[data-tab]').forEach(e =>
-        e.classList.toggle('active', e.dataset.tab === tab)
-      );
-
-      $('results').classList.toggle('hidden', tab !== 'audit');
-
-      render();
-
-      if (tab === 'history') {
-        run(() => history(true));
-      }
-    }
-
-    let base = null;
-    let accounts = [];
-    let person = null;
-    let trail = [];
-    let current = null;
-    let childToken = '';
-
-    function describe(p) {
-      if (!p) return 'Fara permisiune individuala identificata';
-      const detail = permissionSource(p);
-      return p.view === 'metadata' ? detail : (roles[p.role] || p.role) + ' · ' + detail;
-    }
-
-    function permissionSource(p) {
-      if (p.view === 'metadata') return 'Doar numele folderului · fara acces la continut prin aceasta permisiune';
-      const details = p.permissionDetails || [];
-      const inherited = details.some(d => d.inherited === true);
-      const direct = details.some(d => d.inherited === false);
-      let source = 'origine neprecizata de Drive';
-      if (direct && inherited) source = 'directa si mostenita';
-      else if (direct) source = 'directa';
-      else if (inherited) source = 'mostenita';
-      return source;
-    }
-
-    function button(container, label, action) {
-      const el = document.createElement('button');
-      el.className = 'secondary';
-      el.textContent = label;
-      el.onclick = () => run(action);
-      container.appendChild(el);
-    }
-
-    function clearInspection() {
-      current = null;
-      person = null;
-      trail = [];
-      $('inspector').hidden = true;
-    }
-
-    function clearBase() {
-      clearInspection();
-      base = null;
-      accounts = [];
-      $('selection').hidden = true;
-    }
-
-    function showPeople(data) {
-      base = data.folder;
-      accounts = data.people;
-      $('folderName').textContent = 'Persoane cu acces la ' + base.name;
-      $('people').replaceChildren();
-      const groups = new Map();
-      for (const p of accounts) {
-        if (!groups.has(p.role)) groups.set(p.role, []);
-        groups.get(p.role).push(p);
-      }
-
-      const order = ['owner', 'organizer', 'fileOrganizer', 'writer', 'commenter', 'reader'];
-      for (const role of new Set([...order, ...groups.keys()])) {
-        if (!groups.has(role)) continue;
-        const heading = document.createElement('h3');
-        heading.textContent = roles[role] || role;
-        const list = document.createElement('ul');
-        for (const p of groups.get(role)) {
-          const item = document.createElement('li');
-          const detail = permissionSource(p);
-          button(item, p.emailAddress + ' · ' + detail, () => selectPerson(p.emailAddress, p.id));
-          list.appendChild(item);
-        }
-        $('people').append(heading, list);
-      }
-      if (!accounts.length) $('people').textContent = 'Drive nu afiseaza permisiuni individuale pe acest folder.';
-      $('selection').hidden = false;
-    }
-
-    async function openBase(id) {
-      clearBase();
-      status('Citesc persoanele din folder…');
-      showPeople(await rpc('ui_OpenFolder', id));
-      status('Lista de persoane este actualizata.');
-    }
-
-    async function selectPerson(email, id) {
-      clearInspection();
-      person = {email, id};
-      await inspect([base]);
-    }
-
-    async function inspect(path) {
-      const end = path[path.length - 1];
-      status('Verific accesul pe ' + end.name + '…');
-      const data = await rpc('ui_Inspect', end.id, person.email, person.id);
-      current = data;
-      const origin = data.origin;
-      const ancestry = origin && origin.path;
-      // Keep the visited prefix if it extends above the permission source.
-      const join = ancestry ? path.findIndex(f => f.id === ancestry[0].id) : -1;
-      trail = ancestry ? [...(join < 0 ? [] : path.slice(0, join)), ...ancestry] : path;
-      const visiblePath = trail;
-
-      if (data.permission) person.id = data.permission.id;
-      $('inspector').hidden = false;
-      $('personName').textContent = person.email;
-      $('trail').replaceChildren();
-      visiblePath.forEach((f, i) => {
-        if (i) $('trail').append(' / ');
-        const source = ancestry && ancestry.find(n => n.id === f.id);
-        const labels = (source?.roles || []).map(r => roles[r] || r);
-        const label = f.name + (labels.length ? ' (sursa: ' + labels.join(', ') + ')' : '') +
-          (i === visiblePath.length - 1 ? ' (aici)' : '');
-        button($('trail'), label, () => inspect(visiblePath.slice(0, i + 1)));
+    function setControls() {
+      document.querySelectorAll('button, input, select').forEach(el => {
+        el.disabled = state.busy;
       });
-      $('originJumps').replaceChildren();
-      for (const f of origin?.jumps || []) {
-        button($('originJumps'), 'Deschide sursa: ' + f.name, () => inspect([f]));
-      }
-      $('originNote').hidden = !origin?.incomplete;
-      $('originNote').textContent = 'Drive nu a confirmat intreaga origine a permisiunii. Poti inspecta folderele vizibile.';
-      $('returnBase').hidden = end.id === base.id;
-      $('returnBase').onclick = () => run(() => inspect([base]));
-      $('access').textContent = end.name + ' — ' + describe(data.permission);
-      $('children').replaceChildren();
-      childToken = '';
-      $('expand').textContent = 'Arata subfolderele';
-      $('expand').hidden = !data.folder.capabilities.canListChildren;
-      $('update').hidden = !data.folder.capabilities.canShare ||
-        ['owner','organizer','fileOrganizer'].includes(data.permission && data.permission.role);
-      $('newRole').hidden = $('update').hidden;
-      $('newRole').value = ['reader','commenter','writer'].includes(data.permission?.role)
-        ? data.permission.role : 'reader';
-      status('Permisiune verificata.');
+      $('stop').disabled = false;
+      $('selectPerson').disabled = state.busy || !$('person').value;
+      $('clearSelection').disabled = state.busy || !state.selected.size;
+      $('remove').disabled = state.busy || !state.selected.size;
     }
 
-    async function expand() {
-      const page = await rpc('ui_PersonChildren', current.folder.id, person.email, person.id, childToken);
-      for (const f of page.files) {
-        const access = f.error ? 'Citire esuata: ' + f.error : describe(f.permission);
-        button($('children'), f.name + ' · ' + f.id.slice(-6) + ' — ' + access, () => inspect([...trail, f]));
-      }
-      childToken = page.next;
-      $('expand').hidden = !childToken;
-      $('expand').textContent = 'Mai multe subfoldere';
-      if (!$('children').childElementCount && !childToken) {
-        $('children').textContent = 'Niciun subfolder vizibil.';
+    function progress(value, max) {
+      const bar = $('progress');
+      bar.hidden = false;
+
+      if (max == null) {
+        bar.removeAttribute('value');
+      } else {
+        bar.max = Math.max(1, max);
+        bar.value = value;
       }
     }
 
-    async function update() {
-      const role = $('newRole').value;
-      const path = trail.map(f => f.name).join(' / ');
-      if (!confirm(roles[role] + ' pentru ' + person.email + ' pe ' + path + '?')) return;
-      const result = await rpc('ui_Mutate', {key: crypto.randomUUID(), action: 'ROLE',
-        id: current.folder.id, path, email: person.email, role});
-      showPeople(await rpc('ui_OpenFolder', base.id));
-      await inspect(trail);
-      status(result.status + ' · ' + result.message);
-    }
-
-    async function scanTree(root, email) {
-      const data = {
-        root: root,
-        items: [],
-        rows: [],
-        errors: 0,
-        complete: false,
-        email: email || ''
-      };
-
-      state.audit = data;
-      state.page = 0;
-
-      const queue = [{
-        ...root,
-        path: root.name
-      }];
-
+    async function walk(root, recursive, onItem, onIssue, onProgress) {
+      const queue = [{ ...root, path: root.name }];
       const seen = new Set([root.id]);
+      onItem(queue[0]);
 
-      for (let pos = 0; pos < queue.length; pos++) {
-        checkStop();
+      if (!recursive) return;
 
-        const item = queue[pos];
-
-        data.items.push(item);
-
-        status(
-          'Descopar elementele: ' +
-          data.items.length + ' / ' + queue.length
-        );
-
-        if (item.mimeType !== folderType) {
-          continue;
-        }
-
-        let token = '';
-
-        try {
-          do {
-            checkStop();
-
-            const page = await rpc(
-              'ui_Children',
-              item.id,
-              token,
-              false
-            );
-
-            page.files.forEach(file => {
-              if (!seen.has(file.id)) {
-                seen.add(file.id);
-
-                queue.push({
-                  ...file,
-                  path: item.path + ' / ' + file.name
-                });
-              }
-            });
-
-            token = page.next;
-          } while (token);
-        } catch (e) {
-          if (state.stop) {
-            throw e;
-          }
-
-          data.errors++;
-
-          data.rows.push({
-            item: item,
-            email: '',
-            role: 'ERROR',
-            source: 'Listare incompleta: ' + e.message
-          });
-        }
-      }
-
-      const byId = new Map(
-        data.items.map(item => [item.id, item])
-      );
-
-      $('progress').max = Math.max(1, data.items.length);
-
-      for (let i = 0; i < data.items.length; i += 8) {
-        checkStop();
-
-        status(
-          'Citesc permisiuni: ' +
-          i + ' / ' + data.items.length
-        );
-
-        const batch = await rpc(
-          'ui_Permissions',
-          data.items.slice(i, i + 8).map(f => f.id)
-        );
-
-        for (const result of batch) {
-          const item = byId.get(result.id);
-
-          if (result.error) {
-            data.errors++;
-
-            data.rows.push({
-              item: item,
-              email: '',
-              role: 'ERROR',
-              source: result.error
-            });
-
-            continue;
-          }
-
-          for (const p of result.permissions) {
-            const addr = String(
-              p.emailAddress || ''
-            ).toLowerCase();
-
-            let possible = false;
-            let source = p.type;
-
-            {
-              if (
-                p.type === 'user' &&
-                addr === email
-              ) {
-                source = 'Email identificat';
-              } else if (p.type === 'anyone') {
-                source = 'Acces prin link / public';
-              } else if (p.type === 'group') {
-                source = 'Posibil: apartenenta la grup neverificata';
-                possible = true;
-              } else if (
-                p.type === 'domain' &&
-                email.split('@')[1] ===
-                  String(p.domain || '').toLowerCase()
-              ) {
-                source = 'Posibil: eligibilitate domeniu neverificata';
-                possible = true;
-              } else {
-                continue;
-              }
-            }
-
-            const details = p.permissionDetails || [];
-
-            if (details.length) {
-              source += details.every(d => d.inherited)
-                ? ' · mostenita'
-                : details.some(d => d.inherited)
-                  ? ' · directa + mostenita'
-                  : ' · directa';
-            } else {
-              source += ' · origine neprecizata de API';
-            }
-
-            const from = [
-              ...new Set(
-                details
-                  .map(d => d.inheritedFrom)
-                  .filter(Boolean)
-              )
-            ];
-
-            if (from.length) {
-              source += ' · sursa: ' + from.join(', ');
-            }
-
-            if (p.view) {
-              source += ' · vedere: ' + p.view;
-
-              if (p.view === 'metadata') {
-                possible = true;
-              }
-            }
-
-            if (p.expirationTime) {
-              source += ' · expira: ' + p.expirationTime;
-
-              if (
-                new Date(p.expirationTime).getTime() <= Date.now()
-              ) {
-                source += ' · expirata';
-                possible = true;
-              }
-            }
-
-            data.rows.push({
-              item: item,
-              email:
-                p.emailAddress ||
-                p.domain ||
-                'Oricine cu linkul',
-              role: p.role,
-              source: source,
-              possible: possible
-            });
-
-
-          }
-        }
-
-        $('progress').value = Math.min(
-          i + 8,
-          data.items.length
-        );
-
-        render();
-      }
-
-      checkStop();
-
-      data.complete = data.errors === 0;
-
-
-      status(
-        'Scanare ' +
-        (data.complete ? 'finalizata' : 'partiala') +
-        ': ' + data.items.length +
-        ' elemente, ' + data.errors + ' erori.'
-      );
-
-      render();
-    }
-
-    function render() {
-      if (state.tab !== 'audit') {
-        return;
-      }
-
-      const data = state[state.tab];
-
-      $('possibleLabel').classList.toggle(
-        'hidden',
-        state.tab !== 'audit'
-      );
-
-      $('resultsTitle').textContent =
-        state.tab === 'audit'
-          ? 'Acces identificat si acces posibil'
-          : 'Permisiunile din folderul selectat';
-
-      let rows = data
-        ? data.rows.filter(r =>
-            (
-              state.tab !== 'audit' ||
-              !r.possible ||
-              $('possible').checked
-            ) &&
-            (
-              !$('roleFilter').value ||
-              r.role === $('roleFilter').value
-            ) &&
-            matches(
-              r.item.path + ' ' + r.email,
-              $('textFilter').value
-            )
-          )
-        : [];
-
-      rows = rows.slice().sort((a, b) =>
-        (
-          $('sort').value === 'role'
-            ? a.role.localeCompare(b.role)
-            : 0
-        ) ||
-        a.item.path.localeCompare(
-          b.item.path,
-          'ro',
-          { numeric: true }
-        )
-      );
-
-      const pages = Math.max(
-        1,
-        Math.ceil(rows.length / 100)
-      );
-
-      state.page = Math.min(state.page, pages - 1);
-
-      $('rows').innerHTML = rows
-        .slice(state.page * 100, (state.page + 1) * 100)
-        .map(r =>
-          '<tr>' +
-          '<td>' +
-          '<a target="_blank" rel="noopener" ' +
-          'href="https://drive.google.com/open?id=' +
-          encodeURIComponent(r.item.id) + '">' +
-          esc(r.item.path) +
-          '</a>' +
-          '<div class="hint">' +
-          (r.item.mimeType === folderType ? 'Folder' : 'Fisier') +
-          '</div>' +
-          '</td>' +
-          '<td>' + esc(r.email) + '</td>' +
-          '<td><span class="badge">' +
-          esc(roles[r.role] || r.role) +
-          '</span></td>' +
-          '<td class="' +
-          (r.role === 'ERROR' ? 'error' : '') +
-          '">' + esc(r.source) + '</td>' +
-          '</tr>'
-        )
-        .join('');
-
-      $('stats').textContent = data
-        ? data.items.length + ' elemente scanate · ' +
-          rows.length + ' randuri filtrate · ' +
-          data.errors + ' erori · ' +
-          (
-            data.complete
-              ? 'Scanare finalizata'
-              : 'Scanare in curs / incompleta'
-          )
-        : 'Nu exista o scanare.';
-
-      $('pageLabel').textContent =
-        (state.page + 1) + ' / ' + pages;
-    }
-
-    async function mutate(requests) {
-      let done = 0;
-      const counts = {};
-
-      $('progress').max = requests.length;
-      $('progress').value = 0;
-
-      for (const request of requests) {
-        checkStop();
-
-        status(
-          'Procesez ' + (done + 1) +
-          ' / ' + requests.length +
-          ' · ' + request.path
-        );
-
-        const result = await rpc('ui_Mutate', {
-          ...request,
-          key: crypto.randomUUID()
-        });
-
-        counts[result.status] =
-          (counts[result.status] || 0) + 1;
-
-        done++;
-        $('progress').value = done;
-      }
-
-      status(
-        done + ' operatii procesate: ' +
-        Object.entries(counts)
-          .map(([k, v]) => k + ' ' + v)
-          .join(', ') +
-        '. Vezi istoricul pentru detalii. ' +
-        'Rescaneaza pentru permisiunile actuale.'
-      );
-    }
-
-    async function trash() {
-      if (!base) throw new Error('Alege mai intai folderul.');
-      const term = $('deleteTerm').value.trim();
-
-      if (!term) {
-        throw new Error(
-          'Introdu textul cautat in numele fisierelor.'
-        );
-      }
-
-      const items = [];
-      const queue = [{id: base.id, path: base.name}];
       for (let i = 0; i < queue.length; i++) {
         const folder = queue[i];
         let token = '';
+
         do {
           checkStop();
-          const page = await rpc('ui_Children', folder.id, token, false);
-          for (const f of page.files) {
-            const item = {...f, path: folder.path + ' / ' + f.name};
-            if (f.mimeType === folderType) queue.push(item);
-            else if (f.name.includes(term)) items.push(item);
+          onProgress(seen.size);
+          let page;
+
+          try {
+            page = await rpc('ui_Children', folder.id, token);
+          } catch (error) {
+            onIssue(folder.path, message(error));
+            break;
           }
+
+          if (page.incomplete) {
+            onIssue(folder.path, 'Drive a raportat o listare incompleta.');
+          }
+
+          for (const file of page.files) {
+            if (seen.has(file.id)) continue;
+            seen.add(file.id);
+
+            const item = { ...file, path: folder.path + ' / ' + file.name };
+            onItem(item);
+            if (item.mimeType === folderType) queue.push(item);
+          }
+
           token = page.next;
         } while (token);
       }
-      checkStop();
-      if (!items.length) {
-        throw new Error('Nu exista fisiere care corespund.');
+    }
+
+    function source(permission) {
+      const details = permission.permissionDetails || [];
+      const direct = details.some(d => d.inherited === false);
+      const inherited = details.some(d => d.inherited === true);
+
+      if (direct) return inherited ? 'DIRECT_SI_MOSTENIT' : 'DIRECT';
+      return inherited ? 'MOSTENIT' : 'NEPRECIZAT';
+    }
+
+    function address(permission) {
+      return permission.type === 'user'
+        ? String(permission.emailAddress || '').trim().toLowerCase()
+        : '';
+    }
+
+    function canChange(permission) {
+      return Boolean(
+        permission.id && address(permission) && !permission.deleted &&
+        permission.view !== 'metadata' &&
+        !protectedRoles.includes(permission.role) &&
+        !(permission.permissionDetails || []).some(d => protectedRoles.includes(d.role)) &&
+        source(permission) !== 'MOSTENIT'
+      );
+    }
+
+    async function scan() {
+      const root = await rpc('ui_Root', $('root').value);
+      const data = {
+        root,
+        items: [],
+        rows: [],
+        byPerson: new Map(),
+        issues: [],
+        complete: false,
+        ran: 0,
+        needsRefresh: false
+      };
+
+      state.scan = data;
+      state.selected.clear();
+      state.page = 0;
+      $('filter').value = '';
+      $('person').replaceChildren(new Option('Toate conturile', ''));
+      $('results').hidden = true;
+      $('issues').hidden = true;
+      progress(0);
+
+      try {
+        await walk(
+          root,
+          $('deep').checked,
+          item => data.items.push(item),
+          (path, error) => data.issues.push(path + ' - ' + error),
+          count => status('Descopar elementele: ' + count)
+        );
+
+        let next = 0;
+        const byId = new Map(data.items.map(item => [item.id, item]));
+
+        async function readBatches() {
+          while (!state.stop && next < data.items.length) {
+            const batch = data.items.slice(next, next + batchSize);
+            next += batch.length;
+
+            try {
+              const results = await rpc('ui_Permissions', batch.map(item => item.id));
+
+              for (const result of results) {
+                const item = byId.get(result.id);
+
+                if (result.error) {
+                  data.issues.push(item.path + ' - ' + result.error);
+                  continue;
+                }
+
+                for (const permission of result.permissions) {
+                  const row = { item, permission, removed: false, note: '' };
+                  data.rows.push(row);
+
+                  const email = address(permission);
+                  if (!email) continue;
+                  if (!data.byPerson.has(email)) data.byPerson.set(email, []);
+                  data.byPerson.get(email).push(row);
+                }
+              }
+            } catch (error) {
+              for (const item of batch) {
+                data.issues.push(item.path + ' - ' + message(error));
+              }
+            }
+
+            data.ran += batch.length;
+            progress(data.ran, data.items.length);
+            status('Verific permisiunile: ' + data.ran + ' / ' + data.items.length);
+          }
+        }
+
+        await Promise.all(Array.from({ length: scanWorkers }, () => readBatches()));
+        data.complete = !state.stop && !data.issues.length && data.ran === data.items.length;
+      } catch (error) {
+        if (!state.stop) throw error;
+      } finally {
+        data.rows.sort((a, b) =>
+          a.item.path.localeCompare(b.item.path, 'ro', { numeric: true }) ||
+          address(a.permission).localeCompare(address(b.permission))
+        );
+
+        const emails = [...data.byPerson.keys()].sort();
+        for (const email of emails) $('person').add(new Option(email, email));
+
+        status(
+          (data.complete ? 'Scanare completa' : 'Scanare partiala') +
+          ': ' + data.ran + ' / ' + data.items.length +
+          ' elemente procesate, ' + emails.length + ' conturi, ' +
+          data.issues.length + ' probleme.'
+        );
+      }
+    }
+
+    function textCell(row, value) {
+      const cell = row.insertCell();
+      cell.textContent = value == null ? '' : String(value);
+      return cell;
+    }
+
+    function rowElement(container, row) {
+      const tr = container.insertRow();
+      const p = row.permission;
+      const link = document.createElement('a');
+      link.href = 'https://drive.google.com/open?id=' + encodeURIComponent(row.item.id);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = row.item.path;
+
+      const itemCell = tr.insertCell();
+      itemCell.append(link);
+
+      const type = { user: 'Cont individual', group: 'Grup', domain: 'Domeniu', anyone: 'Oricine / link' };
+      textCell(tr, p.emailAddress || p.domain || type[p.type] || p.type);
+      textCell(tr, roles[p.role] || p.role);
+      const inheritedFrom = [...new Set(
+        (p.permissionDetails || []).filter(d => d.inherited && d.inheritedFrom)
+          .map(d => d.inheritedFrom)
+      )];
+      const origin = p.view === 'metadata' ? 'Doar metadate' : sources[source(p)];
+      textCell(tr, origin + (inheritedFrom.length ? ' | Sursa: ' + inheritedFrom.join(', ') : ''));
+
+      const action = textCell(tr, row.note);
+      if (!canChange(p)) return;
+
+      const select = document.createElement('select');
+      for (const role of ['reader', 'commenter', 'writer']) {
+        select.add(new Option(roles[role], role));
+      }
+      select.value = p.role;
+      select.setAttribute('aria-label', 'Rol nou pentru ' + address(p));
+      select.disabled = state.busy;
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Schimba rolul';
+      button.disabled = state.busy;
+      button.onclick = () => run(() => changeRole(row, select.value));
+      const controls = document.createElement('div');
+      controls.className = 'line';
+      controls.append(select, button);
+      action.append(controls);
+    }
+
+    function render() {
+      setControls();
+      const data = state.scan;
+      $('results').hidden = !data;
+
+      if (!data) return;
+
+      const person = $('person').value;
+      const query = $('filter').value.trim().toLowerCase();
+      const candidates = person ? data.byPerson.get(person) || [] : data.rows;
+      const rows = candidates.filter(row => {
+        const p = row.permission;
+        return !row.removed &&
+          (row.item.path + ' ' + (p.emailAddress || p.domain || p.type)).toLowerCase().includes(query);
+      });
+
+      const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+      state.page = Math.min(state.page, pages - 1);
+      const body = $('rows');
+      body.replaceChildren();
+
+      for (const row of rows.slice(state.page * pageSize, (state.page + 1) * pageSize)) {
+        rowElement(body, row);
       }
 
-      if (!confirm(
-        'Muta in cos ' + items.length +
-        ' fisiere?\n\n' +
-        items
-          .slice(0, 20)
-          .map(f => f.path)
-          .join('\n') +
-        (
-          items.length > 20
-            ? '\n... si inca ' + (items.length - 20)
-            : ''
-        )
-      )) {
+      $('page').textContent = (state.page + 1) + ' / ' + pages;
+      $('prev').disabled = state.busy || state.page === 0;
+      $('next').disabled = state.busy || state.page >= pages - 1;
+      $('stats').textContent = rows.length + ' rezultate filtrate | ' + data.byPerson.size +
+        ' conturi descoperite | ' + data.root.name +
+        (data.needsRefresh ? ' | Permisiunile mostenite din rezultate pot necesita o scanare noua.' : '');
+      $('selection').textContent = state.selected.size
+        ? 'Selectie: ' + [...state.selected].join(', ')
+        : 'Niciun cont selectat pentru eliminare.';
+
+      $('issues').hidden = !data.issues.length;
+      $('issueSummary').textContent = data.issues.length + ' probleme la scanare';
+      $('issueList').replaceChildren();
+      for (const issue of data.issues.slice(0, 100)) {
+        const li = document.createElement('li');
+        li.textContent = issue;
+        $('issueList').append(li);
+      }
+      if (data.issues.length > 100) {
+        const li = document.createElement('li');
+        li.textContent = 'Se afiseaza primele 100 de probleme.';
+        $('issueList').append(li);
+      }
+    }
+
+    function operation(row, role) {
+      return {
+        key: crypto.randomUUID(),
+        action: 'ROLE',
+        id: row.item.id,
+        path: row.item.path,
+        permissionId: row.permission.id,
+        email: address(row.permission),
+        role
+      };
+    }
+
+    async function apply(entries) {
+      const counts = {};
+      let processed = 0;
+      progress(0, entries.length);
+
+      for (let i = 0; i < entries.length && !state.stop; i += batchSize) {
+        const batch = entries.slice(i, i + batchSize);
+        status('Procesez operatiile: ' + processed + ' / ' + entries.length);
+        let results;
+
+        try {
+          results = await rpc('ui_MutateMany', batch.map(entry => entry.request));
+        } catch (error) {
+          status(
+            'Ultimul lot are rezultat neconfirmat: ' + message(error) +
+            '. Verifica istoricul inainte de a reincerca. Loturile ramase nu au fost trimise.'
+          );
+          return;
+        }
+
+        results.forEach((result, index) => {
+          const { request, row } = batch[index];
+          counts[result.status] = (counts[result.status] || 0) + 1;
+
+          if (!row) return;
+
+          row.note = result.status + ' - ' + result.message;
+          if (result.permission) row.permission = result.permission;
+
+          if (result.status === 'OK') {
+            if (request.role === 'REMOVE') row.removed = true;
+            state.scan.needsRefresh = true;
+          }
+        });
+
+        processed += batch.length;
+        progress(processed, entries.length);
+      }
+
+      const summary = Object.entries(counts).map(([key, value]) => key + ': ' + value).join(', ');
+      status(
+        (state.stop ? 'Oprit. ' : '') +
+        processed + ' / ' + entries.length + ' operatii procesate. ' +
+        summary + '. Vezi istoricul pentru detalii.'
+      );
+    }
+
+    async function removeSelected() {
+      const data = state.scan;
+      if (!data || !state.selected.size) return;
+
+      const entries = [];
+      const items = new Set();
+      let skipped = 0;
+
+      for (const email of state.selected) {
+        for (const row of data.byPerson.get(email) || []) {
+          if (row.removed) continue;
+
+          if (!canChange(row.permission)) {
+            skipped++;
+            continue;
+          }
+
+          entries.push({ row, request: operation(row, 'REMOVE') });
+          items.add(row.item.id);
+        }
+      }
+
+      if (!entries.length) {
+        status('Selectia nu contine permisiuni individuale eligibile. Randuri omise: ' + skipped + '.');
         return;
       }
 
+      const partial = data.complete ? '' : '\nScanarea este partiala. Se folosesc rezultatele disponibile.';
+      if (!confirm(
+        'Elimini ' + entries.length + ' permisiuni de pe ' + items.size +
+        ' elemente pentru ' + state.selected.size + ' conturi?' +
+        '\nRanduri omise: ' + skipped + '.' + partial
+      )) return;
 
-      await mutate(
-        items.map(item => ({
+      await apply(entries);
+    }
+
+    async function changeRole(row, role) {
+      if (!['reader', 'commenter', 'writer'].includes(role)) return;
+      if (!confirm('Setezi rolul ' + roles[role] + ' pentru ' + address(row.permission) +
+        ' pe ' + row.item.path + '?')) return;
+      await apply([{ row, request: operation(row, role) }]);
+    }
+
+    async function trash() {
+      const term = $('trashTerm').value.trim();
+      if (!term) throw new Error('Introdu textul cautat in numele fisierelor.');
+
+      const root = await rpc('ui_Root', $('root').value);
+      const matches = [];
+      const issues = [];
+
+      await walk(
+        root,
+        true,
+        item => {
+          if (item.mimeType !== folderType && item.name.includes(term)) matches.push(item);
+        },
+        (path, error) => issues.push(path + ' - ' + error),
+        count => status('Caut fisiere: ' + count + ' elemente descoperite.')
+      );
+
+      checkStop();
+
+      if (issues.length) {
+        throw new Error('Cautarea este incompleta. Prima problema: ' + issues[0]);
+      }
+
+      if (!matches.length) {
+        status('Nu am gasit fisiere care corespund.');
+        return;
+      }
+
+      const preview = matches.slice(0, 20).map(item => item.path).join('\n');
+      const more = matches.length > 20 ? '\n... si inca ' + (matches.length - 20) : '';
+      if (!confirm('Muti in cos ' + matches.length + ' fisiere?\n\n' + preview + more)) return;
+
+      await apply(matches.map(item => ({
+        request: {
+          key: crypto.randomUUID(),
           action: 'TRASH',
           id: item.id,
           path: item.path,
-          term: term
-        }))
-      );
+          term
+        }
+      })));
     }
 
     async function history(reset) {
-      if (!reset && state.historyNext === null) {
-        return;
+      const data = await rpc('ui_History', reset ? null : state.historyNext);
+      const body = $('historyRows');
+
+      if (reset) body.replaceChildren();
+
+      for (const record of data.rows) {
+        const row = body.insertRow();
+        textCell(row, record[1] + ' | ' + record[2]);
+        textCell(row, record[4]);
+        textCell(row, record[5]);
+        textCell(row, record[3] + ' | ' + record[6] + ' -> ' + record[7]);
+        textCell(row, record[8] + ' - ' + record[9]);
       }
-
-      const data = await rpc(
-        'ui_History',
-        reset ? 0 : state.historyNext
-      );
-
-      if (reset) {
-        $('historyRows').innerHTML = '';
-      }
-
-      $('historyRows').insertAdjacentHTML(
-        'beforeend',
-        data.rows.map(r =>
-          '<tr>' +
-          '<td>' +
-          esc(r[1]) + '<br>' +
-          esc(r[4]) + '<br>' +
-          '<small>' + esc(r[2]) + '</small>' +
-          '</td>' +
-          '<td>' + esc(r[5]) + '</td>' +
-          '<td>' +
-          esc(r[3]) + '<br>' +
-          esc(r[6]) + ' → ' + esc(r[7]) +
-          '</td>' +
-          '<td><b>' + esc(r[8]) + '</b><br>' +
-          esc(r[9]) +
-          '</td>' +
-          '</tr>'
-        ).join('')
-      );
 
       state.historyNext = data.next;
-
-      $('moreHistory').classList.toggle(
-        'hidden',
-        data.next === null
-      );
-
-      $('historyLink').classList.toggle(
-        'hidden',
-        !data.url
-      );
-
-      if (data.url) {
-        $('historyLink').href = data.url;
-      }
-
-      status('Istoric incarcat.');
+      $('moreHistory').hidden = data.next === null;
+      $('historyLink').hidden = !data.url;
+      if (data.url) $('historyLink').href = data.url;
+      status(data.rows.length ? 'Istoric incarcat.' : 'Nu exista operatii in istoric.');
     }
 
-    document.querySelectorAll('[data-tab]').forEach(e =>
-      e.onclick = () => setTab(e.dataset.tab)
-    );
-
+    $('scan').onclick = () => run(scan, true);
     $('stop').onclick = () => {
       state.stop = true;
-
-      status(
-        'Oprire solicitata. Astept finalizarea cererii curente.'
-      );
+      status('Oprire solicitata. Astept finalizarea cererilor deja trimise.');
     };
-
-    $('root').oninput = () => {
-      clearBase();
-      state.root = null;
-      $('folderPicker').hidden = true;
+    $('filter').oninput = $('person').onchange = () => {
+      state.page = 0;
+      render();
     };
-    $('load').onclick = () => run(async () => {
-      $('folderPicker').hidden = true;
-      await openBase($('root').value);
-      state.root = base;
-      $('folder').replaceChildren(new Option(base.name, base.id));
-      $('folderPicker').hidden = false;
-    });
-    $('browse').onclick = () => run(async () => {
-      const selected = $('folder').value;
-      const options = [new Option(state.root.name, state.root.id)];
-      let token = '';
-      do {
-        checkStop();
-        const page = await rpc('ui_Children', state.root.id, token, true);
-        for (const f of page.files) options.push(new Option(f.name + ' · ' + f.id.slice(-6), f.id));
-        token = page.next;
-      } while (token);
-      $('folder').replaceChildren(...options);
-      $('folder').value = options.some(o => o.value === selected) ? selected : state.root.id;
-      if (base?.id !== $('folder').value) await openBase($('folder').value);
-    });
-    $('folder').onchange = () => run(() => openBase($('folder').value));
-    $('inspectEmail').onclick = () => run(async () => {
-      const email = $('manual').value.trim().toLowerCase();
-      if (!validEmail(email)) throw new Error('Introdu un e-mail valid.');
-      const p = accounts.find(p => p.emailAddress.toLowerCase() === email);
-      await selectPerson(email, p ? p.id : '');
-    });
-    $('expand').onclick = () => run(expand);
-    $('auditStart').onclick = () => run(async () => {
-      const email = $('auditEmail')
-        .value
-        .trim()
-        .toLowerCase();
-
-      if (!validEmail(email)) {
-        throw new Error('Introdu un email valid.');
-      }
-
-      await scanTree(
-        await rpc('ui_Root', $('auditRoot').value),
-        email
-      );
-    });
-
-    $('auditEmail').oninput =
-      $('auditRoot').oninput = () => {
-        state.audit = null;
-        render();
-      };
-
-    $('update').onclick = () => run(update);
-
-    $('trash').onclick = () => run(trash);
-
-    [
-      'textFilter',
-      'roleFilter',
-      'sort',
-      'possible'
-    ].forEach(id =>
-      $(id).oninput = () => {
-        state.page = 0;
-        render();
-      }
-    );
-
+    $('selectPerson').onclick = () => {
+      if ($('person').value) state.selected.add($('person').value);
+      render();
+    };
+    $('clearSelection').onclick = () => {
+      state.selected.clear();
+      render();
+    };
+    $('remove').onclick = () => run(removeSelected, true);
     $('prev').onclick = () => {
       state.page = Math.max(0, state.page - 1);
       render();
     };
-
     $('next').onclick = () => {
       state.page++;
       render();
     };
-
-    $('refreshHistory').onclick = () =>
-      run(() => history(true));
-
-    $('moreHistory').onclick = () =>
-      run(() => history(false));
-
-    setTab('manage');
+    $('trash').onclick = () => run(trash, true);
+    $('history').onclick = () => run(() => history(true));
+    $('moreHistory').onclick = () => run(() => history(false));
+    render();
   </script>
 </body>
 </html>
