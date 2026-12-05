@@ -59,7 +59,7 @@ class FolderUtil {
 
   static permissions(id) {
     id = this.id(id);
-    const permissions = [];
+    const result = [];
     let token = '';
 
     do {
@@ -72,54 +72,35 @@ class FolderUtil {
       if (token) args.pageToken = token;
 
       const data = Drive.Permissions.list(id, args);
-      permissions.push(...(data.permissions || []).filter(p => !p.deleted));
+      result.push(...(data.permissions || []).filter(p => !p.deleted));
       token = data.nextPageToken || '';
     } while (token);
 
-    return permissions;
-  }
-
-  static permission(id, permissionId) {
-    return Drive.Permissions.get(id, permissionId, {
-      supportsAllDrives: true,
-      fields: this.permissionFields
-    });
-  }
-
-  static source(permission) {
-    const details = permission.permissionDetails || [];
-
-    if (details.some(d => d.inherited === false)) {
-      return details.some(d => d.inherited === true)
-        ? 'DIRECT_SI_MOSTENIT'
-        : 'DIRECT';
-    }
-
-    return details.some(d => d.inherited === true)
-      ? 'MOSTENIT'
-      : 'NEPRECIZAT';
+    return result;
   }
 
   static change(id, permissionId, email, role) {
-    const permission = this.permission(id, permissionId);
-    const address = String(permission.emailAddress || '').toLowerCase();
+    const permission = Drive.Permissions.get(id, permissionId, {
+      supportsAllDrives: true,
+      fields: this.permissionFields
+    });
+
+    const address = String(permission.emailAddress || '').trim().toLowerCase();
     const before = permission.role || '';
+    const details = permission.permissionDetails || [];
+    const protectedRoles = ['owner', 'organizer', 'fileOrganizer'];
+    const inheritedOnly = details.some(d => d.inherited === true) &&
+      !details.some(d => d.inherited === false);
 
     if (permission.deleted || permission.type !== 'user' || address !== email) {
       return {
         status: 'OMIS',
         before,
-        message: 'Permisiunea curenta nu corespunde contului din scanare.',
-        permission: null
+        message: 'Permisiunea curenta nu corespunde contului din scanare.'
       };
     }
 
-    if (
-      ['owner', 'organizer', 'fileOrganizer'].includes(before) ||
-      (permission.permissionDetails || []).some(d =>
-        ['owner', 'organizer', 'fileOrganizer'].includes(d.role)
-      )
-    ) {
+    if (protectedRoles.includes(before) || details.some(d => protectedRoles.includes(d.role))) {
       return {
         status: 'OMIS',
         before,
@@ -128,7 +109,7 @@ class FolderUtil {
       };
     }
 
-    if (permission.view === 'metadata' || this.source(permission) === 'MOSTENIT') {
+    if (permission.view === 'metadata' || inheritedOnly) {
       return {
         status: 'OMIS',
         before,
@@ -143,7 +124,7 @@ class FolderUtil {
       return {
         status: 'OK',
         before,
-        message: 'Drive a confirmat eliminarea permisiunii vizate.'
+        message: 'Permisiunea vizata a fost eliminata.'
       };
     }
 
@@ -157,7 +138,7 @@ class FolderUtil {
     return {
       status: 'OK',
       before,
-      message: 'Drive a confirmat actualizarea permisiunii.',
+      message: 'Permisiunea a fost actualizata.',
       permission: Object.assign({}, permission, updated)
     };
   }

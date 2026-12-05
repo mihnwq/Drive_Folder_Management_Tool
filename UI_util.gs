@@ -15,7 +15,7 @@ function ui_Permissions(ids) {
     try {
       return { id, permissions: FolderUtil.permissions(id) };
     } catch (error) {
-      return { id, error: error.message };
+      return { id, error: error.message || String(error) };
     }
   });
 }
@@ -43,7 +43,7 @@ function historySheet_(create) {
 
 function safeCell_(value) {
   const text = String(value == null ? '' : value).slice(0, 10000);
-  return /^[\s]*[=+@-]/.test(text) ? "'" + text : text;
+  return /^\s*[=+@-]/.test(text) ? "'" + text : text;
 }
 
 function ui_MutateMany(requests) {
@@ -82,7 +82,7 @@ function ui_MutateMany(requests) {
     };
   });
 
-  if (new Set(operations.map(r => r.key)).size !== operations.length) {
+  if (new Set(operations.map(op => op.key)).size !== operations.length) {
     throw new Error('Chei duplicate in lot.');
   }
 
@@ -105,11 +105,7 @@ function ui_MutateMany(requests) {
 
       if (found) {
         const row = sheet.getRange(found.getRow(), 9, 1, 2).getDisplayValues()[0];
-        results[index] = {
-          status: row[0],
-          message: row[1],
-          replay: true
-        };
+        results[index] = { status: row[0], message: row[1] };
       } else {
         pending.push({ op, index });
       }
@@ -141,15 +137,13 @@ function ui_MutateMany(requests) {
           ? FolderUtil.change(op.id, op.permissionId, op.email, op.role)
           : FolderUtil.trash(op.id, op.term);
       } catch (error) {
-        result = {
-          status: 'EROARE',
-          message: error.message || String(error)
-        };
+        result = { status: 'EROARE', message: error.message || String(error) };
       }
 
       sheet.getRange(first + position, 7, 1, 4).setValues([[
         result.before || '', op.role, result.status, result.message
       ].map(safeCell_)]);
+
       results[index] = result;
     }
 

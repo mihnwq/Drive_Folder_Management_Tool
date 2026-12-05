@@ -24,6 +24,7 @@
     .table { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; }
     th, td { padding: 9px; text-align: left; vertical-align: top; border-bottom: 1px solid #e3e8ef; overflow-wrap: anywhere; }
+    td.actions { min-width: 230px; }
     small, .muted { color: #4b5a70; }
     ul { padding-left: 22px; }
     a { color: #204fbf; }
@@ -55,6 +56,15 @@
       <div class="line">
         <input id="filter" class="grow" type="text" placeholder="Filtreaza dupa email, folder sau fisier" aria-label="Filtreaza rezultatele">
         <select id="person" aria-label="Filtreaza dupa cont"></select>
+        <select id="originFilter" aria-label="Filtreaza dupa origine">
+          <option value="">Toate originile</option>
+          <option value="HAS_DIRECT">Cu acces direct</option>
+          <option value="DIRECT">Doar directa</option>
+          <option value="DIRECT_SI_MOSTENIT">Directa si mostenita</option>
+          <option value="MOSTENIT">Doar mostenita</option>
+          <option value="NEPRECIZAT">Origine neprecizata</option>
+          <option value="METADATA">Doar metadate</option>
+        </select>
       </div>
       <div class="line">
         <button id="selectPerson">Adauga contul la selectie</button>
@@ -109,6 +119,7 @@
     const pageSize = 100;
     const batchSize = 8;
     const scanWorkers = 3;
+    const editableRoles = ['reader', 'commenter', 'writer'];
     const protectedRoles = ['owner', 'organizer', 'fileOrganizer'];
 
     const roles = {
@@ -124,7 +135,8 @@
       DIRECT: 'Directa',
       DIRECT_SI_MOSTENIT: 'Directa si mostenita',
       MOSTENIT: 'Mostenita',
-      NEPRECIZAT: 'Origine neprecizata de Drive'
+      NEPRECIZAT: 'Origine neprecizata de Drive',
+      METADATA: 'Doar metadate'
     };
 
     const state = {
@@ -142,8 +154,8 @@
       });
     }
 
-    function status(message) {
-      $('status').textContent = message;
+    function status(text) {
+      $('status').textContent = text;
     }
 
     function message(error) {
@@ -154,8 +166,19 @@
       if (state.stop) throw new Error('Operatie oprita.');
     }
 
+    function setControls() {
+      document.querySelectorAll('button, input, select').forEach(element => {
+        element.disabled = state.busy;
+      });
+      $('stop').disabled = false;
+      $('selectPerson').disabled = state.busy || !$('person').value;
+      $('clearSelection').disabled = state.busy || !state.selected.size;
+      $('remove').disabled = state.busy || !state.selected.size;
+    }
+
     async function run(task, stoppable = false) {
       if (state.busy) return;
+
       state.busy = true;
       state.stop = false;
       setControls();
@@ -173,16 +196,6 @@
       }
     }
 
-    function setControls() {
-      document.querySelectorAll('button, input, select').forEach(el => {
-        el.disabled = state.busy;
-      });
-      $('stop').disabled = false;
-      $('selectPerson').disabled = state.busy || !$('person').value;
-      $('clearSelection').disabled = state.busy || !state.selected.size;
-      $('remove').disabled = state.busy || !state.selected.size;
-    }
-
     function progress(value, max) {
       const bar = $('progress');
       bar.hidden = false;
@@ -196,7 +209,7 @@
     }
 
     async function walk(root, recursive, onItem, onIssue, onProgress) {
-      const queue = [{ ...root, path: root.name }];
+      const queue = [{ ...root, path: root.name, parentId: '', depth: 0 }];
       const seen = new Set([root.id]);
       onItem(queue[0]);
 
@@ -226,7 +239,13 @@
             if (seen.has(file.id)) continue;
             seen.add(file.id);
 
-            const item = { ...file, path: folder.path + ' / ' + file.name };
+            const item = {
+              ...file,
+              parentId: folder.id,
+              depth: folder.depth + 1,
+              path: folder.path + ' / ' + file.name
+            };
+
             onItem(item);
             if (item.mimeType === folderType) queue.push(item);
           }
@@ -237,9 +256,11 @@
     }
 
     function source(permission) {
+      if (permission.view === 'metadata') return 'METADATA';
+
       const details = permission.permissionDetails || [];
-      const direct = details.some(d => d.inherited === false);
-      const inherited = details.some(d => d.inherited === true);
+      const direct = details.some(detail => detail.inherited === false);
+      const inherited = details.some(detail => detail.inherited === true);
 
       if (direct) return inherited ? 'DIRECT_SI_MOSTENIT' : 'DIRECT';
       return inherited ? 'MOSTENIT' : 'NEPRECIZAT';
@@ -256,16 +277,20 @@
         permission.id && address(permission) && !permission.deleted &&
         permission.view !== 'metadata' &&
         !protectedRoles.includes(permission.role) &&
-        !(permission.permissionDetails || []).some(d => protectedRoles.includes(d.role)) &&
+        !(permission.permissionDetails || []).some(detail => protectedRoles.includes(detail.role)) &&
         source(permission) !== 'MOSTENIT'
       );
     }
 
     async function scan() {
+      status('Deschid folderul...');
       const root = await rpc('ui_Root', $('root').value);
+
       const data = {
         root,
+        recursive: $('deep').checked,
         items: [],
+        byId: new Map(),
         rows: [],
         byPerson: new Map(),
         issues: [],
@@ -278,6 +303,7 @@
       state.selected.clear();
       state.page = 0;
       $('filter').value = '';
+      $('originFilter').value = '';
       $('person').replaceChildren(new Option('Toate conturile', ''));
       $('results').hidden = true;
       $('issues').hidden = true;
@@ -286,14 +312,16 @@
       try {
         await walk(
           root,
-          $('deep').checked,
-          item => data.items.push(item),
+          data.recursive,
+          item => {
+            data.items.push(item);
+            data.byId.set(item.id, item);
+          },
           (path, error) => data.issues.push(path + ' - ' + error),
           count => status('Descopar elementele: ' + count)
         );
 
         let next = 0;
-        const byId = new Map(data.items.map(item => [item.id, item]));
 
         async function readBatches() {
           while (!state.stop && next < data.items.length) {
@@ -304,7 +332,7 @@
               const results = await rpc('ui_Permissions', batch.map(item => item.id));
 
               for (const result of results) {
-                const item = byId.get(result.id);
+                const item = data.byId.get(result.id);
 
                 if (result.error) {
                   data.issues.push(item.path + ' - ' + result.error);
@@ -336,7 +364,7 @@
         await Promise.all(Array.from({ length: scanWorkers }, () => readBatches()));
         data.complete = !state.stop && !data.issues.length && data.ran === data.items.length;
       } catch (error) {
-        if (!state.stop) throw error;
+        if (!state.stop) data.issues.push(message(error));
       } finally {
         data.rows.sort((a, b) =>
           a.item.path.localeCompare(b.item.path, 'ro', { numeric: true }) ||
@@ -361,47 +389,94 @@
       return cell;
     }
 
+    function renderOrigin(cell, permission) {
+      cell.textContent = sources[source(permission)];
+
+      const details = permission.permissionDetails || [];
+      const sourceIds = [...new Set(
+        details
+          .filter(detail => detail.inherited === true && detail.inheritedFrom)
+          .map(detail => detail.inheritedFrom)
+      )];
+
+      for (const id of sourceIds) {
+        const item = state.scan.byId.get(id);
+        const link = document.createElement('a');
+
+        link.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(id);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = item ? 'Deschide sursa: ' + item.name : 'Deschide sursa in Drive';
+        if (item) link.title = item.path;
+
+        const line = document.createElement('div');
+        line.append(link);
+        cell.append(line);
+      }
+
+      if (!sourceIds.length && details.some(detail => detail.inherited === true)) {
+        const note = document.createElement('small');
+        note.textContent = 'Drive nu a indicat folderul sursa.';
+        cell.append(document.createElement('br'), note);
+      }
+    }
+
     function rowElement(container, row) {
       const tr = container.insertRow();
       const p = row.permission;
       const link = document.createElement('a');
+
       link.href = 'https://drive.google.com/open?id=' + encodeURIComponent(row.item.id);
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = row.item.path;
 
-      const itemCell = tr.insertCell();
-      itemCell.append(link);
+      tr.insertCell().append(link);
 
-      const type = { user: 'Cont individual', group: 'Grup', domain: 'Domeniu', anyone: 'Oricine / link' };
-      textCell(tr, p.emailAddress || p.domain || type[p.type] || p.type);
+      const types = {
+        user: 'Cont individual',
+        group: 'Grup',
+        domain: 'Domeniu',
+        anyone: 'Oricine / link'
+      };
+
+      textCell(tr, p.emailAddress || p.domain || types[p.type] || p.type);
       textCell(tr, roles[p.role] || p.role);
-      const inheritedFrom = [...new Set(
-        (p.permissionDetails || []).filter(d => d.inherited && d.inheritedFrom)
-          .map(d => d.inheritedFrom)
-      )];
-      const origin = p.view === 'metadata' ? 'Doar metadate' : sources[source(p)];
-      textCell(tr, origin + (inheritedFrom.length ? ' | Sursa: ' + inheritedFrom.join(', ') : ''));
+      renderOrigin(tr.insertCell(), p);
 
       const action = textCell(tr, row.note);
+      action.className = 'actions';
+
       if (!canChange(p)) return;
 
       const select = document.createElement('select');
-      for (const role of ['reader', 'commenter', 'writer']) {
+
+      for (const role of editableRoles) {
         select.add(new Option(roles[role], role));
       }
-      select.value = p.role;
+
+      if (editableRoles.includes(p.role)) select.value = p.role;
       select.setAttribute('aria-label', 'Rol nou pentru ' + address(p));
       select.disabled = state.busy;
+      action.append(select);
 
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = 'Schimba rolul';
-      button.disabled = state.busy;
-      button.onclick = () => run(() => changeRole(row, select.value));
+      const change = document.createElement('button');
+      change.textContent = 'Schimba rolul';
+      change.disabled = state.busy;
+      change.onclick = () => run(() => changeRole(row, select.value));
+
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      remove.className = 'danger';
+      remove.disabled = state.busy;
+      remove.title = row.item.mimeType === folderType
+        ? 'Elimina permisiunile contului din folder si din continutul scanat'
+        : 'Elimina permisiunea contului din fisier';
+      remove.onclick = () => run(() => removeFromRow(row), true);
+
       const controls = document.createElement('div');
       controls.className = 'line';
-      controls.append(select, button);
+      controls.append(change, remove);
       action.append(controls);
     }
 
@@ -414,15 +489,27 @@
 
       const person = $('person').value;
       const query = $('filter').value.trim().toLowerCase();
+      const originFilter = $('originFilter').value;
       const candidates = person ? data.byPerson.get(person) || [] : data.rows;
+
       const rows = candidates.filter(row => {
+        if (row.removed) return false;
+
         const p = row.permission;
-        return !row.removed &&
-          (row.item.path + ' ' + (p.emailAddress || p.domain || p.type)).toLowerCase().includes(query);
+        const origin = source(p);
+        const matchesOrigin = !originFilter || (
+          originFilter === 'HAS_DIRECT'
+            ? origin === 'DIRECT' || origin === 'DIRECT_SI_MOSTENIT'
+            : origin === originFilter
+        );
+        const text = row.item.path + ' ' + (p.emailAddress || p.domain || p.type);
+
+        return matchesOrigin && text.toLowerCase().includes(query);
       });
 
       const pages = Math.max(1, Math.ceil(rows.length / pageSize));
       state.page = Math.min(state.page, pages - 1);
+
       const body = $('rows');
       body.replaceChildren();
 
@@ -433,9 +520,11 @@
       $('page').textContent = (state.page + 1) + ' / ' + pages;
       $('prev').disabled = state.busy || state.page === 0;
       $('next').disabled = state.busy || state.page >= pages - 1;
-      $('stats').textContent = rows.length + ' rezultate filtrate | ' + data.byPerson.size +
-        ' conturi descoperite | ' + data.root.name +
-        (data.needsRefresh ? ' | Permisiunile mostenite din rezultate pot necesita o scanare noua.' : '');
+
+      $('stats').textContent = rows.length + ' rezultate filtrate | ' +
+        data.byPerson.size + ' conturi descoperite | ' + data.root.name +
+        (data.needsRefresh ? ' | Unele rezultate mostenite pot fi neactualizate.' : '');
+
       $('selection').textContent = state.selected.size
         ? 'Selectie: ' + [...state.selected].join(', ')
         : 'Niciun cont selectat pentru eliminare.';
@@ -443,11 +532,13 @@
       $('issues').hidden = !data.issues.length;
       $('issueSummary').textContent = data.issues.length + ' probleme la scanare';
       $('issueList').replaceChildren();
+
       for (const issue of data.issues.slice(0, 100)) {
         const li = document.createElement('li');
         li.textContent = issue;
         $('issueList').append(li);
       }
+
       if (data.issues.length > 100) {
         const li = document.createElement('li');
         li.textContent = 'Se afiseaza primele 100 de probleme.';
@@ -455,7 +546,12 @@
       }
     }
 
-    function operation(row, role) {
+    function refreshFilters() {
+      state.page = 0;
+      render();
+    }
+
+    function roleRequest(row, role) {
       return {
         key: crypto.randomUUID(),
         action: 'ROLE',
@@ -480,10 +576,7 @@
         try {
           results = await rpc('ui_MutateMany', batch.map(entry => entry.request));
         } catch (error) {
-          status(
-            'Ultimul lot are rezultat neconfirmat: ' + message(error) +
-            '. Verifica istoricul inainte de a reincerca. Loturile ramase nu au fost trimise.'
-          );
+          status('Ultimul lot are rezultat neconfirmat. Verifica istoricul. ' + message(error));
           return;
         }
 
@@ -510,52 +603,79 @@
       status(
         (state.stop ? 'Oprit. ' : '') +
         processed + ' / ' + entries.length + ' operatii procesate. ' +
-        summary + '. Vezi istoricul pentru detalii.'
+        (summary ? summary + '. ' : '') + 'Vezi istoricul pentru detalii.'
       );
     }
 
-    async function removeSelected() {
-      const data = state.scan;
-      if (!data || !state.selected.size) return;
+    async function removeRows(matches, label) {
+      const active = matches.filter(row => !row.removed);
+      const eligible = active.filter(row => canChange(row.permission));
+      const skipped = active.length - eligible.length;
 
-      const entries = [];
-      const items = new Set();
-      let skipped = 0;
-
-      for (const email of state.selected) {
-        for (const row of data.byPerson.get(email) || []) {
-          if (row.removed) continue;
-
-          if (!canChange(row.permission)) {
-            skipped++;
-            continue;
-          }
-
-          entries.push({ row, request: operation(row, 'REMOVE') });
-          items.add(row.item.id);
-        }
-      }
-
-      if (!entries.length) {
-        status('Selectia nu contine permisiuni individuale eligibile. Randuri omise: ' + skipped + '.');
+      if (!eligible.length) {
+        status('Nu exista permisiuni individuale eligibile. Randuri omise: ' + skipped + '.');
         return;
       }
 
-      const partial = data.complete ? '' : '\nScanarea este partiala. Se folosesc rezultatele disponibile.';
+      eligible.sort((a, b) => b.item.depth - a.item.depth);
+
+      const partial = state.scan.complete
+        ? ''
+        : '\nScanarea este partiala. Se folosesc rezultatele disponibile.';
+
       if (!confirm(
-        'Elimini ' + entries.length + ' permisiuni de pe ' + items.size +
-        ' elemente pentru ' + state.selected.size + ' conturi?' +
+        label + '\nPermisiuni de eliminat: ' + eligible.length +
         '\nRanduri omise: ' + skipped + '.' + partial
       )) return;
 
-      await apply(entries);
+      await apply(eligible.map(row => ({ row, request: roleRequest(row, 'REMOVE') })));
+    }
+
+    async function removeFromRow(row) {
+      const data = state.scan;
+      const email = address(row.permission);
+
+      if (row.item.mimeType !== folderType) {
+        await removeRows([row], 'Cont: ' + email + '\nFisier: ' + row.item.path);
+        return;
+      }
+
+      if (!data.recursive) {
+        status('Bifeaza scanarea subfolderelor si porneste o scanare noua pentru a elimina accesul din folder si continut.');
+        return;
+      }
+
+      const scope = new Set([row.item.id]);
+
+      for (const item of data.items) {
+        if (scope.has(item.parentId)) scope.add(item.id);
+      }
+
+      const matches = (data.byPerson.get(email) || []).filter(candidate =>
+        scope.has(candidate.item.id)
+      );
+
+      await removeRows(matches, 'Cont: ' + email + '\nFolder si continut: ' + row.item.path);
+    }
+
+    async function removeSelected() {
+      if (!state.scan || !state.selected.size) return;
+
+      const emails = [...state.selected];
+      const matches = emails.flatMap(email => state.scan.byPerson.get(email) || []);
+
+      await removeRows(matches, 'Conturi selectate: ' + emails.join(', '));
     }
 
     async function changeRole(row, role) {
-      if (!['reader', 'commenter', 'writer'].includes(role)) return;
-      if (!confirm('Setezi rolul ' + roles[role] + ' pentru ' + address(row.permission) +
-        ' pe ' + row.item.path + '?')) return;
-      await apply([{ row, request: operation(row, role) }]);
+      if (!editableRoles.includes(role) || !canChange(row.permission)) return;
+
+      if (!confirm(
+        'Setezi rolul ' + roles[role] + ' pentru ' + address(row.permission) +
+        ' pe ' + row.item.path + '?'
+      )) return;
+
+      await apply([{ row, request: roleRequest(row, role) }]);
     }
 
     async function trash() {
@@ -589,6 +709,7 @@
 
       const preview = matches.slice(0, 20).map(item => item.path).join('\n');
       const more = matches.length > 20 ? '\n... si inca ' + (matches.length - 20) : '';
+
       if (!confirm('Muti in cos ' + matches.length + ' fisiere?\n\n' + preview + more)) return;
 
       await apply(matches.map(item => ({
@@ -621,6 +742,7 @@
       $('moreHistory').hidden = data.next === null;
       $('historyLink').hidden = !data.url;
       if (data.url) $('historyLink').href = data.url;
+
       status(data.rows.length ? 'Istoric incarcat.' : 'Nu exista operatii in istoric.');
     }
 
@@ -629,30 +751,36 @@
       state.stop = true;
       status('Oprire solicitata. Astept finalizarea cererilor deja trimise.');
     };
-    $('filter').oninput = $('person').onchange = () => {
-      state.page = 0;
-      render();
-    };
+
+    $('filter').oninput = refreshFilters;
+    $('person').onchange = refreshFilters;
+    $('originFilter').onchange = refreshFilters;
+
     $('selectPerson').onclick = () => {
       if ($('person').value) state.selected.add($('person').value);
       render();
     };
+
     $('clearSelection').onclick = () => {
       state.selected.clear();
       render();
     };
+
     $('remove').onclick = () => run(removeSelected, true);
     $('prev').onclick = () => {
       state.page = Math.max(0, state.page - 1);
       render();
     };
+
     $('next').onclick = () => {
       state.page++;
       render();
     };
+
     $('trash').onclick = () => run(trash, true);
     $('history').onclick = () => run(() => history(true));
     $('moreHistory').onclick = () => run(() => history(false));
+
     render();
   </script>
 </body>
